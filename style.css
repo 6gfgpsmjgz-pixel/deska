@@ -363,6 +363,21 @@ h1 {
   white-space: nowrap;
 }
 .hud-berek.widoczny { display: block; }
+.hud-wyscig {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  padding: 0.5vh 2vh;
+  border-radius: 1.2vh;
+  border: 0.3vh solid #f5c518;
+  background: rgba(20, 24, 30, 0.72);
+  color: #f5c518;
+  font-size: 2.6vh;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.hud-wyscig.widoczny { display: block; }
 .hud-berek.goni { background: rgba(214, 40, 40, 0.8); }
 .hud-strzalka {
   position: absolute;

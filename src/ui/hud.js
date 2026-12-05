@@ -74,8 +74,15 @@ export class Hud {
       strzalka.style.top = `calc(${(i * 100) / n}% + 5.8vh)`;
       strzalka.innerHTML = '<svg viewBox="0 0 40 40"><path d="M20 3 L35 35 L20 26 L5 35 Z"/></svg>';
       this.el.appendChild(strzalka);
+      // Wyścig: czas, miejsce i postęp albo zaproszenie w kole startu
+      const wyscig = document.createElement('div');
+      wyscig.className = 'hud-wyscig';
+      wyscig.style.top = `calc(${(i * 100) / n}% + 1.2vh)`;
+      this.el.appendChild(wyscig);
 
       this.wiersze.push({
+        wyscig,
+        ostatniWyscig: '',
         berek,
         ostatniBerek: '',
         strzalka,
@@ -220,6 +227,16 @@ export class Hud {
         w.klasaStrzalki = klasaS;
         w.strzalka.className = klasaS;
       }
+    });
+  }
+
+  wyscig(teksty) {
+    this.wiersze.forEach((w, i) => {
+      const t = teksty[i] || '';
+      if (w.ostatniWyscig === t) return;
+      w.ostatniWyscig = t;
+      w.wyscig.textContent = t;
+      w.wyscig.className = t ? 'hud-wyscig widoczny' : 'hud-wyscig';
     });
   }
 

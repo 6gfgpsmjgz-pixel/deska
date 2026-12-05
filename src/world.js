@@ -10,7 +10,9 @@
 
 import * as THREE from 'three';
 import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody, fale, ElementOkragly, ElementTor, gladkieNormalne, polaczCzesci } from './teren.js';
-import { zbudujMiasto, lawka, Sciany, PARK, GRANICA } from './miasto.js';
+import { zbudujMiasto, lawka, Sciany, PARK, GRANICA, PRZEJSCIE, PRZEJSCIE_KONIEC } from './miasto.js';
+import { ElementTrasa } from './trasa.js';
+import { STREFA } from './wyscig.js';
 import { Porecz, krawedzieSkrzyn } from './poreczy.js';
 import { Bonusy } from './bonusy.js';
 import { losowe, teksturaSzumu, teksturaBetonu, teksturaDrewna, teksturaChodnika, teksturaGraffiti, uvGraffiti, teksturaNieba, teksturaNapisu } from './tekstury.js';
@@ -190,6 +192,10 @@ export class Swiat {
     this.elementy.push(...this.miasto.elementy);
     this.tor = new ElementTor({ punkty: TOR, promienBandy: 12 });
     this.elementy.push(this.tor);
+    // Tor wyścigowy za kamienicami na południu (wejście przez przejście w kamienicy)
+    this.trasa = new ElementTrasa();
+    this.obszarWyscigu = [-291, 291, -599, -PRZEJSCIE_KONIEC - 0.2];
+    this._terenWyscigu(czesci);
     for (const [x, z, napis, szer] of TABLICE) this._tablica(czesci, x, z, Math.atan2(-x, -z), napis, szer);
     this._trawniki();
     for (const t of this.miasto.tablice) this._tablica(czesci, ...t);
@@ -206,6 +212,10 @@ export class Swiat {
     // Napoje do zbierania (niedużo): na pumptracku, na szczycie megarampy, w Kotle, w halfpipie, na schodach w mieście
     const t = Math.floor(this.tor.n * 0.3);
     const napoje = [['skok', this.tor.X[t], this.tor.Z[t]], ['skok', 190, 11], ['skok', -30, -136], ['speed', 40.5, 137], ['speed', -50, 191]];
+    for (const s of [590, 1330]) {   // dwa TURBO na torze wyścigowym
+      const p = this.trasa.punkt(s);
+      napoje.push(['speed', p.x, p.z]);
+    }
     this.bonusy = new Bonusy(this.scena, napoje.map(([r, x, z]) => [r, x, z, this.wysokosc(x, z)]));
 
     this._swiatla();
@@ -214,6 +224,7 @@ export class Swiat {
     this._elementy(anizotropia, czesci.concat(this.miasto.czesci));
     this.scena.add(this.tor.siatka(new THREE.MeshLambertMaterial({ vertexColors: true, map: teksturaSzumu(anizotropia) })));
     this._trawa(anizotropia);
+    for (const m of this.trasa.siatki(anizotropia)) this.scena.add(m);
     for (const m of this.miasto.siatki) this.scena.add(m);
     this._murale(murale, anizotropia);
     this._dekoracje();
@@ -239,9 +250,89 @@ export class Swiat {
   // ---------- Teren dla fizyki ----------
 
   // Wysokość powierzchni w punkcie (x, z). Za murkiem: "ściana" bardzo wysoko.
+  // Po każdym kroku fizyki gracza: ścianki toru wyścigowego
+  ogranicz(g) {
+    if (g.pozycja.z < -PRZEJSCIE_KONIEC) this.trasa.trzymaj(g);
+  }
+
+  // Kamera zostaje w mieście, w przejściu albo na terenie toru (nie wchodzi w kamienice)
+  ogranKamery(p) {
+    const g = this.granica;
+    const o = this.obszarWyscigu;
+    const strefy = [[-g, g, -g, g], [-PRZEJSCIE + 0.6, PRZEJSCIE - 0.6, -PRZEJSCIE_KONIEC - 1, -g], o];
+    let najb = null;
+    let odl = Infinity;
+    for (const [x0, x1, z0, z1] of strefy) {
+      const x = Math.max(x0, Math.min(x1, p.x));
+      const z = Math.max(z0, Math.min(z1, p.z));
+      const d = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (d === 0) return;
+      if (d < odl) { odl = d; najb = [x, z]; }
+    }
+    p.x = najb[0];
+    p.z = najb[1];
+  }
+
+  // Teren toru wyścigowego: żywopłoty dookoła, koło startu z napisem, drogowskaz
+  _terenWyscigu(czesci) {
+    const [x0, x1, z0, z1] = this.obszarWyscigu;
+    const zywoplot = (ax, az, bx, bz) => {
+      const geo = new THREE.BoxGeometry(Math.abs(bx - ax) || 0.9, 2.3, Math.abs(bz - az) || 0.9);
+      geo.translate((ax + bx) / 2, 1.15, (az + bz) / 2);
+      czesci.push({ geo, rodzaj: 'gladki', kolor: '#3f7d36' });
+    };
+    const zx = x1 + 0.75;
+    const zz = z0 - 0.75;
+    const pn = z1 + 0.75;
+    zywoplot(-zx, pn, -zx, zz);
+    zywoplot(zx, pn, zx, zz);
+    zywoplot(-zx - 0.45, zz, zx + 0.45, zz);
+    zywoplot(-zx - 0.45, pn, -PRZEJSCIE, pn);
+    zywoplot(PRZEJSCIE, pn, zx + 0.45, pn);
+    // Koło startu: betonowy krąg z żółtą obwódką i napisem na ziemi
+    const krag = new THREE.CylinderGeometry(STREFA.r + 0.6, STREFA.r + 0.6, 0.04, 40);
+    krag.translate(STREFA.x, 0.02, STREFA.z);
+    czesci.push({ geo: krag, rodzaj: 'gladki', kolor: '#a9acb2' });
+    const sciezka = new THREE.BoxGeometry(2 * PRZEJSCIE, 0.03, Math.abs(STREFA.z + PRZEJSCIE_KONIEC + 0.5));
+    sciezka.translate(0, 0.015, (STREFA.z - PRZEJSCIE_KONIEC - 0.5) / 2);
+    czesci.push({ geo: sciezka, rodzaj: 'gladki', kolor: '#9a9ca0' });
+    const obwodka = new THREE.RingGeometry(STREFA.r - 0.5, STREFA.r, 48);
+    obwodka.rotateX(-Math.PI / 2);
+    obwodka.translate(STREFA.x, 0.05, STREFA.z);
+    this.scena.add(new THREE.Mesh(obwodka, new THREE.MeshBasicMaterial({ color: '#f5c518' })));
+    const napis = new THREE.PlaneGeometry(8, 1);
+    napis.rotateX(-Math.PI / 2);
+    napis.translate(STREFA.x, 0.06, STREFA.z);
+    this.scena.add(new THREE.Mesh(napis, new THREE.MeshBasicMaterial({ map: teksturaNapisu('WYŚCIG: X = START', 640) })));
+    this._tablica(czesci, STREFA.x, STREFA.z - STREFA.r - 3, 0, 'TOR WYŚCIGOWY', 640);
+    // Lampy pod sufitem przejścia
+    const lampa = new THREE.MeshBasicMaterial({ color: '#fff1c9' });
+    for (const z of [-GRANICA - 5, -GRANICA - 14.6, -GRANICA - 24]) {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.6), lampa);
+      l.position.set(0, 7.14, z);
+      this.scena.add(l);
+    }
+    // Napisy nad przejściem: od strony miasta i od strony toru
+    const nad = new Sciany();
+    nad.quad(0, 8.4, -GRANICA - 1.2 + 0.32, 0, 9.4, 1.17, [0, 0, 1, 1]);
+    this.scena.add(nad.siatka(new THREE.MeshBasicMaterial({ map: teksturaNapisu('TOR WYŚCIGOWY', 640) })));
+    const tyl = new Sciany();
+    tyl.quad(0, 8.4, -GRANICA - 28 - 0.32, PI, 9.4, 1.17, [0, 0, 1, 1]);
+    this.scena.add(tyl.siatka(new THREE.MeshBasicMaterial({ map: teksturaNapisu('SKATEPARK', 640) })));
+  }
+
   wysokosc(x, z) {
     const g = GRANICA - 0.6;
-    if (x > g || x < -g || z > g || z < -g) return 100;
+    if (x > g || x < -g || z > g || z < -g) {
+      // Za kamienicami: przejście na południu i teren toru wyścigowego, poza tym ściana
+      if (z < -g && x > -PRZEJSCIE + 0.3 && x < PRZEJSCIE - 0.3 && z > -PRZEJSCIE_KONIEC - 0.3) return 0;
+      const o = this.obszarWyscigu;
+      if (o && x > o[0] && x < o[1] && z > o[2] && z < o[3]) {
+        const h = this.trasa.wysokosc(x, z);
+        return h > 0 ? h : 0;
+      }
+      return 100;
+    }
     const k = this._kratki;
     const lista = k.listy[Math.floor((z + k.POL) / k.K) * k.n + Math.floor((x + k.POL) / k.K)];
     if (!lista) return 0;
@@ -556,6 +647,8 @@ export class Swiat {
       const s = 0.8 + los() * 0.7;
       skala.set(s, s, s);
       poz.set(kx * k, 1.5 * s, kz * k);
+      // Teren toru wyścigowego zostaje wolny: te drzewa stoją wzdłuż żywopłotów, po zewnętrznej stronie
+      if (poz.z < -PRZEJSCIE_KONIEC + 6 && Math.abs(poz.x) < 300) poz.x = (poz.x < 0 ? -1 : 1) * (298 + (Math.abs(poz.x) % 22));
       m.compose(poz, obrot, skala);
       pnie.setMatrixAt(i, m);
       poz.y = (3 + 2.6) * s;

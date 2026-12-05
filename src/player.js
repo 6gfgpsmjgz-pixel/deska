@@ -272,6 +272,7 @@ export class Gracz {
       if (this.grind) this._krokGrind(h);
       else if (this.naZiemi) this._krokZiemia(h, lx, gaz, hamulec, swiat);
       else this._krokPowietrze(h, lx, swiat);
+      if (swiat && swiat.ogranicz) swiat.ogranicz(this);
     }
 
     if (!this.sprint) this.energia = Math.min(1, this.energia + J.energiaOdnowa * dt);

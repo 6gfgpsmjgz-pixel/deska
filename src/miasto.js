@@ -276,7 +276,12 @@ function kamienice(czesci, okna, witryny, murale, los) {
     const maks = k % 2 === 0 ? GRANICA + 37 : GRANICA + 1;
     let t = -maks;
     while (t < maks - 6) {
-      const w = Math.min(maks - t, 12 + los() * 14);
+      let w = Math.min(maks - t, 12 + los() * 14);
+      // Na południu, na wprost bramy parku, stoi kamienica z przejściem do toru wyścigowego
+      if (k === 2 && t + w > -14 && t < 14) {
+        if (t < -19) w = -14 - t;
+        else { t = 14; continue; }
+      }
       const gl = 14 + los() * 10;
       const pietra = 2 + Math.floor(los() * 8);
       const h = 4 + pietra * 3.2;
@@ -306,6 +311,43 @@ function kamienice(czesci, okna, witryny, murale, los) {
       t += w + los() * 1.5;
     }
   }
+}
+
+// Kamienica z przejściem (tunelem) na tor wyścigowy: na południu, na wprost bramy parku
+export const PRZEJSCIE = 4.6;   // m: pół szerokości przejścia
+export const PRZEJSCIE_KONIEC = GRANICA + 29.4;   // m od środka: tu przejście wychodzi na teren toru
+function przejscie(czesci, okna, witryny) {
+  const { th, p } = strona(2);
+  const d0 = GRANICA + 1.2;
+  const gl = 26.8;
+  const pietra = 4;
+  const h = 4 + pietra * 3.2;
+  for (const [t0, t1, y0] of [[-14, -PRZEJSCIE, 0], [PRZEJSCIE, 14, 0], [-PRZEJSCIE, PRZEJSCIE, 7.2]]) {
+    const geo = pudlo(t1 - t0, h - y0, gl, (t0 + t1) / 2, (h + y0) / 2, d0 + gl / 2);
+    geo.rotateY(th);
+    czesci.push({ geo, rodzaj: 'gladki', kolor: '#cdb497', dach: '#8d8f94' });
+  }
+  // Posadzka przejścia i ciemniejsze obramowanie wjazdu
+  const pod = pudlo(2 * PRZEJSCIE, 0.03, PRZEJSCIE_KONIEC - GRANICA + 0.6, 0, 0.015, (GRANICA + PRZEJSCIE_KONIEC) / 2);
+  pod.rotateY(th);
+  czesci.push({ geo: pod, rodzaj: 'gladki', kolor: '#8e8f8c' });
+  for (const d of [d0 - 0.15, d0 + gl + 0.15]) {
+    for (const [sx, sy, px, py] of [[0.5, 7.6, -PRZEJSCIE - 0.25, 3.8], [0.5, 7.6, PRZEJSCIE + 0.25, 3.8], [2 * PRZEJSCIE + 1, 0.6, 0, 7.5]]) {
+      const g = pudlo(sx, sy, 0.3, px, py, d);
+      g.rotateY(th);
+      czesci.push({ geo: g, rodzaj: 'gladki', kolor: '#5b4a3c' });
+    }
+  }
+  // Fasada od strony parku: okna i witryny po bokach, okna nad przejściem
+  const fasada = th + PI;
+  for (const [t0, t1] of [[-14, -PRZEJSCIE], [PRZEJSCIE, 14]]) {
+    const w = t1 - t0;
+    const [fx, fz] = p((t0 + t1) / 2, d0 - 0.06);
+    okna.quad(fx, 4 + (pietra * 3.2) / 2, fz, fasada, w - 1.6, pietra * 3.2, [0, 0, w - 1.6, pietra * 3.2]);
+    witryny.quad(fx, 1.8, fz, fasada, w - 1.6, 3.3, [0, 0, w - 1.6, 3.3]);
+  }
+  const [fx, fz] = p(0, d0 - 0.06);
+  okna.quad(fx, 13.6, fz, fasada, 2 * PRZEJSCIE - 1.2, 6.4, [0, 0, 2 * PRZEJSCIE - 1.2, 6.4]);
 }
 
 export function zbudujMiasto(anizotropia, murale) {
@@ -418,8 +460,8 @@ export function zbudujMiasto(anizotropia, murale) {
     const [x, z] = P(k, 60, ULICA + 18);
     elementy.push(bank({ x, z, kat: strona(k).th, szer: 30, dlugosc: 4.5, wysokosc: 2.2, podest: 1.5 }));
   }
-  // Południe: trzy murki (ledge) do przeskakiwania
-  for (const t of [-40, 0, 40]) {
+  // Południe: dwa murki (ledge) do przeskakiwania (środek wolny: tam jest przejście do toru)
+  for (const t of [-40, 40]) {
     const [x, z] = P(2, t, ULICA + 16);
     elementy.push(skrzynia({ x, z, kat: W(2), szer: 1.2, dlugosc: 10, wysokosc: 0.45, kolor: '#9c9a94' }));
   }
@@ -453,6 +495,7 @@ export function zbudujMiasto(anizotropia, murale) {
   for (let k = 0; k < 4; k++) barierka(k, [[30, 0.75, ULICA - 7.4], [70, 0.75, ULICA - 7.4]], '#d64545');
 
   kamienice(czesci, okna, witryny, murale, los);
+  przejscie(czesci, okna, witryny);
 
   const offset = (f, u) => ({ polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: u });
   const siatki = [

@@ -100,7 +100,9 @@ export class PodzielonyEkran {
     }
 
     // Kamera nie wchodzi do kamienic za granicą świata, pod rampy ani pod ziemię
-    if (swiat && swiat.granica) {
+    if (swiat && swiat.ogranKamery) {
+      swiat.ogranKamery(kamera.position);
+    } else if (swiat && swiat.granica) {
       const g = swiat.granica;
       kamera.position.x = Math.max(-g, Math.min(g, kamera.position.x));
       kamera.position.z = Math.max(-g, Math.min(g, kamera.position.z));

@@ -10,7 +10,11 @@ pumptrack na trawie). Park stoi w środku miasta (świat 400 × 400 m): przez cz
 z czterema rondami, autami, drzewami, spotami (schody, bank pod ścianę, murki, megarampa 14 m na rusztowaniu)
 i kamienicami z graffiti. Skaterzy skaczą, robią triki w locie (flipy, graby, obroty), grindują po barierkach,
 ławkach i murkach, zbierają punkty w combo, mają speed (RT) i zbierają napoje (SKOK: wyższe skoki przez minutę,
-TURBO: speed bez końca przez 30 s). W berku mała strzałka pokazuje, gdzie jest drugi gracz. Plan całej gry jest w pliku [PROJEKT_GRY.md](PROJEKT_GRY.md).
+TURBO: speed bez końca przez 30 s). W berku mała strzałka pokazuje, gdzie jest drugi gracz.
+Za kamienicami na południu (przejście w kamienicy na wprost bramy parku) stoi ogromny drewniany **tor wyścigowy**
+(ok. 1,8 km na stalowych rusztowaniach: wieża startowa 18 m, 9 skoczni z przerwami, garby, podjazdy, zjazdy
+i bandy w zakrętach). W żółtym kole za przejściem X = start: dwóch graczy ściga się, kto pierwszy na mecie,
+a jeden gracz trenuje na czas (rekord zapisuje się w przeglądarce). Kto wpadnie w przerwę, wraca na punkt kontrolny. Plan całej gry jest w pliku [PROJEKT_GRY.md](PROJEKT_GRY.md).
 
 ## Sterowanie (etap 4)
 
@@ -25,6 +29,7 @@ TURBO: speed bez końca przez 30 s). W berku mała strzałka pokazuje, gdzie jes
 | wylądowanie wzdłuż barierki, ławki, murku | grind (Szlif, Poręcz, Ślizg); Y trzymane pomaga trafić, A = zeskok |
 | Y | w menu: test padów; w pauzie: wyjście do menu |
 | X w pauzie | **berek** dla dwóch graczy: włącz / wyłącz (dotknięcie = zamiana ról, runda 2 min, wygrywa ten, kto krócej był berkiem) |
+| X w żółtym kole za przejściem (południe) | **wyścig** na drewnianym torze: obaj w kole = wyścig, sam = trening na czas; B w pauzie przerywa |
 | Menu albo przytrzymanie LB+RB | pauza (z listą przycisków) |
 
 **Punkty:** combo = suma punktów trików z jednego skoku × liczba trików. Obrót mnoży punkty

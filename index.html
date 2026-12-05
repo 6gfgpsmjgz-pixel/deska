@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Deska</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=4a372a88">
+  <link rel="stylesheet" href="./style.css?v=ecda025c">
 
   <!-- Ekran błędów. Na Xboxie nie ma konsoli przeglądarki, więc każdy błąd
        pokazujemy na czerwonym pasku na dole ekranu. Ten skrypt jest zwykły
@@ -63,21 +63,23 @@
         "./src/bonusy.js": "./src/bonusy.js?v=4433e619",
         "./src/input.js": "./src/input.js?v=929d613a",
         "./src/main.js": "./src/main.js?v=9c1485b4",
-        "./src/miasto.js": "./src/miasto.js?v=2d155e54",
+        "./src/miasto.js": "./src/miasto.js?v=f1cb47a9",
         "./src/platform.js": "./src/platform.js?v=157aca52",
-        "./src/player.js": "./src/player.js?v=a134b65e",
+        "./src/player.js": "./src/player.js?v=d7c9db43",
         "./src/poreczy.js": "./src/poreczy.js?v=12621c39",
-        "./src/rozgrywka.js": "./src/rozgrywka.js?v=2852ea7c",
+        "./src/rozgrywka.js": "./src/rozgrywka.js?v=ae455414",
         "./src/skater.js": "./src/skater.js?v=af018a43",
-        "./src/splitscreen.js": "./src/splitscreen.js?v=af85b44b",
+        "./src/splitscreen.js": "./src/splitscreen.js?v=525f7a9f",
         "./src/tekstury.js": "./src/tekstury.js?v=bfea0042",
         "./src/teren.js": "./src/teren.js?v=c85777a0",
+        "./src/trasa.js": "./src/trasa.js?v=b70a9eb4",
         "./src/triki.js": "./src/triki.js?v=3e511c98",
         "./src/ui/ekranLobby.js": "./src/ui/ekranLobby.js?v=4999e8cb",
         "./src/ui/ekranStart.js": "./src/ui/ekranStart.js?v=dab30710",
         "./src/ui/ekranTestPadow.js": "./src/ui/ekranTestPadow.js?v=5b524053",
-        "./src/ui/hud.js": "./src/ui/hud.js?v=fc78ef33",
-        "./src/world.js": "./src/world.js?v=f4d65e64"
+        "./src/ui/hud.js": "./src/ui/hud.js?v=ecc8f187",
+        "./src/world.js": "./src/world.js?v=6a91bf94",
+        "./src/wyscig.js": "./src/wyscig.js?v=07d1dae4"
       }
     }
   </script>
@@ -96,7 +98,7 @@
     <div class="podpowiedz-xbox ukryty"></div>
     <p id="start-uwagi" class="uwagi"></p>
     <a class="link-diag" href="diag.html">Pady nie działają? Diagnostyka</a>
-    <p class="wersja">Etap 6 · skatepark w mieście</p>
+    <p class="wersja">Etap 6 · skatepark, miasto i tor wyścigowy</p>
   </section>
 
   <!-- Dołączanie graczy -->
@@ -140,6 +142,7 @@
       <div class="klawisz"><span class="btn-b">B</span> + kierunek</div><div>w locie: grab, trzymaj dla punktów, puść przed lądowaniem</div>
       <div class="klawisz">LB / RB</div><div>w locie: obrót o 180° (punkty ×1,5, ×2…)</div>
       <div class="klawisz">Barierka, ławka, murek</div><div>wskocz i wyląduj wzdłuż: grind (trzymaj <span class="btn-y">Y</span>, żeby łatwiej trafić) · <span class="btn-a">A</span>: zeskok</div>
+      <div class="klawisz">Wyścig</div><div>przejście w kamienicy na południu (napis TOR WYŚCIGOWY), za nim żółte koło: wjedź i naciśnij <span class="btn-x">X</span>. Obaj w kole = wyścig, sam = trening na czas · <span class="btn-b">B</span> w pauzie: przerwij</div>
       <div class="klawisz">Puszki ze słupem światła</div><div>napoje: zielony SKOK = wyższe skoki przez minutę, pomarańczowe TURBO = speed bez końca przez 30 s</div>
       <div class="klawisz"><span class="btn-x">X</span> w pauzie</div><div>berek dla dwóch graczy: włącz / wyłącz</div>
       <div class="klawisz">Combo</div><div>kilka trików w jednym skoku = suma punktów × liczba trików</div>

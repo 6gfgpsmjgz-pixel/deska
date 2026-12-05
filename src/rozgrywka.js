@@ -7,6 +7,7 @@ import { Gracz } from './player.js';
 import { Hud } from './ui/hud.js';
 import { Berek } from './berek.js';
 import { RODZAJE } from './bonusy.js';
+import { Wyscig } from './wyscig.js';
 import { ochronaPrzedWyjsciem, nieUsypiajEkranu } from './platform.js';
 
 // Miejsca startowe: obok siebie przed żółtą linią, przodem w stronę +Z
@@ -23,6 +24,7 @@ export class Rozgrywka {
     this.pauza = false;
     this.zatrzaskLBRB = false;
     this.berek = new Berek();
+    this.wyscig = null;
   }
 
   pokaz({ uczestnicy }) {
@@ -41,6 +43,7 @@ export class Rozgrywka {
 
     this.hud.zbuduj(uczestnicy);
     this.berek.wlaczony = false;
+    this.wyscig = new Wyscig(swiat.trasa, uczestnicy.map((u) => u.nr));
     this._ustawPauze(false);
     document.body.classList.add('w-grze');
     ochronaPrzedWyjsciem(true);
@@ -71,6 +74,7 @@ export class Rozgrywka {
 
     this.hud.aktualizuj(dt, this.gracze);
     this.hud.berek(this.berek, this.gracze, this.app.ekran.katy);
+    this.hud.wyscig(this.gracze.map((g, i) => this.wyscig.opis(i)));
     // Kamery śledzą graczy także w pauzie (stoją w miejscu)
     this.gracze.forEach((g, i) => this.app.ekran.sledz(i, g, this.pauza ? 0 : dt, this.app.swiat));
   }
@@ -79,6 +83,8 @@ export class Rozgrywka {
     const swiat = this.app.swiat;
     this.gracze.forEach((g, i) => g.aktualizuj(dt, this.uczestnicy[i].urzadzenie, swiat));
     if (this.gracze.length === 2) Gracz.rozepchnij(this.gracze[0], this.gracze[1], swiat);
+    this.wyscig.aktualizuj(dt, this.gracze, this.uczestnicy.map((u) => u.urzadzenie));
+    this._obsluzWyscig();
     if (swiat.bonusy) swiat.bonusy.aktualizuj(dt, this.gracze);
     if (this.berek.wlaczony && this.gracze.length === 2) this._obsluzBerka(this.berek.aktualizuj(dt, this.gracze));
 
@@ -108,6 +114,16 @@ export class Rozgrywka {
       }
       g.zdarzenia.length = 0;
     });
+  }
+
+  // Napisy, wibracje i kamera z wyścigu (wyscig.js)
+  _obsluzWyscig() {
+    for (const z of this.wyscig.zdarzenia) {
+      if (z.typ === 'napis') this.hud.napis(z.i, z.tekst, z.klasa, z.maly);
+      else if (z.typ === 'wibruj') this.app.sterowanie.wibruj(this.uczestnicy[z.i].urzadzenie, z.sila, z.ms);
+      else if (z.typ === 'kamera') this.app.ekran.sledz(z.i, this.gracze[z.i], 0, this.app.swiat, true);
+    }
+    this.wyscig.zdarzenia.length = 0;
   }
 
   _obsluzBerka(z) {
@@ -168,6 +184,11 @@ export class Rozgrywka {
       if (!d.podlaczony) continue;
       if (d.wlasnieWcisniety(P.A) || d.wlasnieWcisniety(P.MENU)) wroc = true;
       if (d.wlasnieWcisniety(P.Y)) wyjdz = true;
+      if (d.wlasnieWcisniety(P.B) && this.wyscig.trwa()) {
+        this.wyscig.przerwij(this.gracze);
+        this._obsluzWyscig();
+        this.app.komunikat('Wyścig przerwany: wracacie do żółtego koła startu.');
+      }
       if (d.wlasnieWcisniety(P.X) && this.gracze.length === 2) {
         this.berek.przelacz();
         this.app.komunikat(this.berek.wlaczony
@@ -201,9 +222,10 @@ export class Rozgrywka {
 
   _opiszPauze() {
     const odl = this.uczestnicy.filter((u) => !u.urzadzenie.podlaczony);
-    const tekst = odl.length
+    let tekst = odl.length
       ? odl.map((u) => `Pad gracza ${u.nr} jest odłączony. Podłącz go albo naciśnij A na innym padzie.`).join(' ')
       : '';
+    if (this.wyscig && this.wyscig.trwa()) tekst += (tekst ? ' ' : '') + 'B = przerwij wyścig.';
     if (this.elPauzaInfo.textContent !== tekst) this.elPauzaInfo.textContent = tekst;
   }
 
