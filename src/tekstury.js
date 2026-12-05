@@ -65,6 +65,22 @@ export function teksturaBetonu(a) {
   return zrob(c, 3, a);
 }
 
+// Szum bez spoin (trawa, asfalt pumptracku): jasne tło z plamkami, kolor daje materiał
+export function teksturaSzumu(a) {
+  const [c, g] = plotno(128);
+  g.fillStyle = '#e6e6e6';
+  g.fillRect(0, 0, 128, 128);
+  const los = losowe(23);
+  for (let i = 0; i < 14; i++) {
+    g.fillStyle = `rgba(${los() < 0.5 ? '255,255,255' : '120,120,120'},${0.06 + los() * 0.08})`;
+    g.beginPath();
+    g.arc(los() * 128, los() * 128, 8 + los() * 22, 0, 7);
+    g.fill();
+  }
+  plamki(g, los, 128, 128, 1400, 170, 85, 0.5);
+  return zrob(c, 4, a);
+}
+
 // Drewno: deski po 25 cm w poprzek rampy, słoje i wkręty
 export function teksturaDrewna(a) {
   const [c, g] = plotno(128);

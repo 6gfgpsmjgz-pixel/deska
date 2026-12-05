@@ -6,6 +6,7 @@ import { P } from './input.js';
 import { Gracz } from './player.js';
 import { Hud } from './ui/hud.js';
 import { Berek } from './berek.js';
+import { RODZAJE } from './bonusy.js';
 import { ochronaPrzedWyjsciem, nieUsypiajEkranu } from './platform.js';
 
 // Miejsca startowe: obok siebie przed żółtą linią, przodem w stronę +Z
@@ -69,7 +70,7 @@ export class Rozgrywka {
     }
 
     this.hud.aktualizuj(dt, this.gracze);
-    this.hud.berek(this.berek, this.gracze);
+    this.hud.berek(this.berek, this.gracze, this.app.ekran.katy);
     // Kamery śledzą graczy także w pauzie (stoją w miejscu)
     this.gracze.forEach((g, i) => this.app.ekran.sledz(i, g, this.pauza ? 0 : dt, this.app.swiat));
   }
@@ -78,6 +79,7 @@ export class Rozgrywka {
     const swiat = this.app.swiat;
     this.gracze.forEach((g, i) => g.aktualizuj(dt, this.uczestnicy[i].urzadzenie, swiat));
     if (this.gracze.length === 2) Gracz.rozepchnij(this.gracze[0], this.gracze[1], swiat);
+    if (swiat.bonusy) swiat.bonusy.aktualizuj(dt, this.gracze);
     if (this.berek.wlaczony && this.gracze.length === 2) this._obsluzBerka(this.berek.aktualizuj(dt, this.gracze));
 
     // Wibracje i napisy: uderzenia, twarde lądowania, wywrotki
@@ -94,6 +96,10 @@ export class Rozgrywka {
         } else if (z.typ === 'combo') {
           this.hud.wynikCombo(i, z.ocena, z.punkty, z.tekst);
           if (z.ocena === 'czysto') this.app.sterowanie.wibruj(pad, 0.25, 90);
+        } else if (z.typ === 'bonus') {
+          const d = RODZAJE[z.rodzaj];
+          this.hud.napis(i, d.nazwa + '!', 'sredni', d.opis);
+          this.app.sterowanie.wibruj(pad, 0.5, 200);
         } else if (z.typ === 'uderzenie') {
           this.app.sterowanie.wibruj(pad, 0.3 + z.sila * 0.6, 160);
         } else {

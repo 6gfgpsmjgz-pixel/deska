@@ -284,6 +284,216 @@ export class ElementPumptrack {
   }
 }
 
+// Pumptrack na dowolnej zamkniętej trasie: gładka krzywa przez punkty kontrolne,
+// garby na prostych, bandy w zakrętach (zewnętrzna krawędź wyżej, im ciaśniejszy
+// zakręt, tym wyższa), asfaltowa nawierzchnia i trawiaste skarpy po bokach.
+// Wysokość liczona od najbliższego punktu osi toru (siatka kratek, żeby było szybko).
+export class ElementTor {
+  constructor({ punkty, szer = 4.6, baza = 0.3, wysGarbu = 0.85, okres = 7.5, banda = 2.2, promienBandy = 9 }) {
+    this.typ = 'pumptrack';
+    this.szer = szer;
+    this.baza = baza;
+    this.wysGarbu = wysGarbu;
+    this.banda = banda;
+    const krzywa = new THREE.CatmullRomCurve3(punkty.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
+    const dl = krzywa.getLength();
+    const n = Math.round(dl / 0.5);
+    const pkt = krzywa.getSpacedPoints(n);
+    this.n = n;
+    this.ds = dl / n;
+    this.okres = dl / Math.max(1, Math.round(dl / okres));   // całkowita liczba garbów na okrążenie
+    const X = (this.X = new Float32Array(n));
+    const Z = (this.Z = new Float32Array(n));
+    const TX = (this.TX = new Float32Array(n));
+    const TZ = (this.TZ = new Float32Array(n));
+    for (let i = 0; i < n; i++) {
+      X[i] = pkt[i].x;
+      Z[i] = pkt[i].z;
+    }
+    for (let i = 0; i < n; i++) {
+      const a = (i - 1 + n) % n;
+      const b = (i + 1) % n;
+      const dx = X[b] - X[a];
+      const dz = Z[b] - Z[a];
+      const l = Math.hypot(dx, dz) || 1;
+      TX[i] = dx / l;
+      TZ[i] = dz / l;
+    }
+    // Banda ze znakiem: + w zakręcie w lewo (wtedy wyżej prawa krawędź), wygładzona wzdłuż toru
+    const surowa = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = (i - 2 + n) % n;
+      const b = (i + 2) % n;
+      const krzyw = (TX[b] * TZ[a] - TZ[b] * TX[a]) / (4 * this.ds);   // 1 / promień zakrętu
+      surowa[i] = Math.max(-1, Math.min(1, krzyw * promienBandy));
+    }
+    const B = (this.B = new Float32Array(n));
+    const R = 6;
+    for (let i = 0; i < n; i++) {
+      let suma = 0;
+      for (let k = -R; k <= R; k++) suma += surowa[(i + k + n) % n];
+      B[i] = suma / (2 * R + 1);
+    }
+    // Kratki 9 × 9 m: w każdej indeksy próbek z niej i z sąsiednich kratek
+    this.K = 9;
+    this.kratki = new Map();
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const kx = Math.floor(X[i] / this.K);
+      const kz = Math.floor(Z[i] / this.K);
+      for (let a = -1; a <= 1; a++) {
+        for (let b = -1; b <= 1; b++) {
+          const k = (kx + a) * 4096 + (kz + b);
+          let l = this.kratki.get(k);
+          if (!l) this.kratki.set(k, (l = []));
+          l.push(i);
+        }
+      }
+      x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]);
+      z0 = Math.min(z0, Z[i]); z1 = Math.max(z1, Z[i]);
+    }
+    const zas = szer / 2 + 7;
+    this.obszar = [x0 - zas, x1 + zas, z0 - zas, z1 + zas];
+  }
+
+  // Wysokość w punkcie toru: s wzdłuż, u w poprzek (+ w lewo), b: banda ze znakiem
+  _h(s, u, b) {
+    const W2 = this.szer / 2;
+    const uu = Math.max(-W2, Math.min(W2, u));
+    const ab = Math.abs(b);
+    const plasko = (1 - ab) * (1 - ab);
+    let h = this.baza + this.banda * (0.5 * ab - (b * uu) / this.szer) +
+      this.wysGarbu * 0.5 * (1 - Math.cos((2 * Math.PI * s) / this.okres)) * plasko;
+    if (Math.abs(u) > W2) {
+      h -= 0.55 * (Math.abs(u) - W2);
+      if (h <= 0) return -Infinity;
+    }
+    return h;
+  }
+
+  // Najbliższe miejsce na osi: [s, u, b] albo null
+  _miejsce(px, pz) {
+    const o = this.obszar;
+    if (px < o[0] || px > o[1] || pz < o[2] || pz > o[3]) return null;
+    const lista = this.kratki.get(Math.floor(px / this.K) * 4096 + Math.floor(pz / this.K));
+    if (!lista) return null;
+    const { X, Z, TX, TZ, B, n } = this;
+    let i = -1;
+    let najm = Infinity;
+    for (const j of lista) {
+      const d = (px - X[j]) ** 2 + (pz - Z[j]) ** 2;
+      if (d < najm) { najm = d; i = j; }
+    }
+    if (najm > (this.szer / 2 + 6.5) ** 2) return null;
+    const wPrzod = (px - X[i]) * TX[i] + (pz - Z[i]) * TZ[i] >= 0;
+    const a = wPrzod ? i : (i - 1 + n) % n;
+    const b = (a + 1) % n;
+    const sx = X[b] - X[a];
+    const sz = Z[b] - Z[a];
+    const t = Math.max(0, Math.min(1, ((px - X[a]) * sx + (pz - Z[a]) * sz) / (sx * sx + sz * sz)));
+    const tx = TX[a] + (TX[b] - TX[a]) * t;
+    const tz = TZ[a] + (TZ[b] - TZ[a]) * t;
+    const u = (px - X[a] - sx * t) * tz - (pz - Z[a] - sz * t) * tx;
+    return [(a + t) * this.ds, u, B[a] + (B[b] - B[a]) * t];
+  }
+
+  wysokosc(px, pz) {
+    const m = this._miejsce(px, pz);
+    return m ? this._h(m[0], m[1], m[2]) : -Infinity;
+  }
+
+  // Własna siatka (gładkie cieniowanie): asfalt na torze, trawa na skarpach
+  siatka(material) {
+    const { X, Z, TX, TZ, B, n, ds } = this;
+    const W2 = this.szer / 2;
+    const asfalt = new THREE.Color('#5a5f66');
+    const trawa = new THREE.Color('#5f9a45');
+    const poz = [];
+    const kol = [];
+    const uv = [];
+    const kolumny = 11;
+    for (let i = 0; i <= n; i++) {
+      const j = i % n;
+      const s = j * ds;
+      const b = B[j];
+      const nx = TZ[j];
+      const nz = -TX[j];
+      const stopaL = (this._h(s, W2, b) + 0.03) / 0.55;
+      const stopaP = (this._h(s, -W2, b) + 0.03) / 0.55;
+      const us = [-W2 - stopaP, -W2 - stopaP / 2, -W2, -W2, -W2 / 2, 0, W2 / 2, W2, W2, W2 + stopaL / 2, W2 + stopaL];
+      us.forEach((u, k) => {
+        const y = k === 0 || k === kolumny - 1 ? -0.03 : this._h(s, u, b);
+        poz.push(X[j] + nx * u, y, Z[j] + nz * u);
+        const c = k >= 3 && k <= 7 ? asfalt : trawa;
+        kol.push(c.r, c.g, c.b);
+        uv.push(i * ds, u);
+      });
+    }
+    const idx = [];
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < kolumny - 1; k++) {
+        if (k === 2 || k === 7) continue;   // zdublowane brzegi toru (ostra granica asfaltu)
+        const a = i * kolumny + k;
+        const b = a + kolumny;
+        idx.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(poz, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(kol, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, material);
+  }
+
+  czesci() {}
+}
+
+// Gładkie normalne dla połączonej siatki bez indeksów: ściany prawie równoległe
+// (łuki quarter pipe'ów, misy) cieniowane gładko, ostre krawędzie (kąt > kat) zostają ostre.
+export function gladkieNormalne(geo, kat = 0.45) {
+  const poz = geo.attributes.position.array;
+  const ile = poz.length / 9;
+  const fn = new Float32Array(ile * 3);
+  for (let t = 0; t < ile; t++) {
+    const i = t * 9;
+    const ax = poz[i + 3] - poz[i], ay = poz[i + 4] - poz[i + 1], az = poz[i + 5] - poz[i + 2];
+    const bx = poz[i + 6] - poz[i], by = poz[i + 7] - poz[i + 1], bz = poz[i + 8] - poz[i + 2];
+    const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    fn[t * 3] = nx / l;
+    fn[t * 3 + 1] = ny / l;
+    fn[t * 3 + 2] = nz / l;
+  }
+  const grupy = new Map();
+  for (let v = 0; v < ile * 3; v++) {
+    const k = ((Math.round(poz[v * 3] * 50) + 40000) * 80000 + Math.round(poz[v * 3 + 2] * 50) + 40000) * 8192 + Math.round(poz[v * 3 + 1] * 50) + 1024;
+    const l = grupy.get(k);
+    if (l) l.push(v);
+    else grupy.set(k, [v]);
+  }
+  const cosKat = Math.cos(kat);
+  const nor = new Float32Array(poz.length);
+  for (const lista of grupy.values()) {
+    for (const v of lista) {
+      const t = (v / 3) | 0;
+      let sx = 0, sy = 0, sz = 0;
+      for (const w of lista) {
+        const u = (w / 3) | 0;
+        if (fn[t * 3] * fn[u * 3] + fn[t * 3 + 1] * fn[u * 3 + 1] + fn[t * 3 + 2] * fn[u * 3 + 2] >= cosKat) {
+          sx += fn[u * 3]; sy += fn[u * 3 + 1]; sz += fn[u * 3 + 2];
+        }
+      }
+      const l = Math.hypot(sx, sy, sz) || 1;
+      nor[v * 3] = sx / l;
+      nor[v * 3 + 1] = sy / l;
+      nor[v * 3 + 2] = sz / l;
+    }
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+}
+
 // Łączy bryły wielu elementów w jedną siatkę na rodzaj materiału
 // (kilka poleceń rysowania zamiast kilkuset: dużo szybciej na Xboxie).
 // czesc: { geo, rodzaj, kolor, dach? }: dach = inny kolor dla poziomych ścian na samej górze.

@@ -44,6 +44,7 @@ export class Hud {
           <div class="punkty"><span>0</span> <small>pkt</small></div>
           <div class="predkosc"><span>0</span> <small>km/h</small></div>
           <div class="speed"><small>SPEED</small><div class="pasek"><div class="wypelnienie"></div></div></div>
+          <div class="bonus"></div>
         </div>`;
       w.querySelector('.urzadzenie').textContent = u.urzadzenie.nazwa;
       this.el.appendChild(w);
@@ -67,10 +68,19 @@ export class Hud {
       berek.className = 'hud-berek';
       berek.style.top = `calc(${(i * 100) / n}% + 12vh)`;
       this.el.appendChild(berek);
+      // Mała strzałka: w którą stronę jest drugi gracz
+      const strzalka = document.createElement('div');
+      strzalka.className = 'hud-strzalka';
+      strzalka.style.top = `calc(${(i * 100) / n}% + 5.8vh)`;
+      strzalka.innerHTML = '<svg viewBox="0 0 40 40"><path d="M20 3 L35 35 L20 26 L5 35 Z"/></svg>';
+      this.el.appendChild(strzalka);
 
       this.wiersze.push({
         berek,
         ostatniBerek: '',
+        strzalka,
+        katStrzalki: null,
+        klasaStrzalki: '',
         el: w,
         predkosc: w.querySelector('.predkosc span'),
         punkty: w.querySelector('.punkty span'),
@@ -78,6 +88,8 @@ export class Hud {
         ostatniePunkty: -1,
         speed: w.querySelector('.speed'),
         wypelnienie: w.querySelector('.speed .wypelnienie'),
+        bonus: w.querySelector('.bonus'),
+        ostatniBonus: '',
         ostatniaEnergia: -1,
         stanSpeed: null,
         napis,
@@ -136,6 +148,19 @@ export class Hud {
         w.speed.className = stanSpeed;
       }
 
+      // Napoje: ile sekund jeszcze działają
+      let bonus = '';
+      if (g.bonusy) {
+        for (const [r, nazwa] of [['skok', 'SKOK'], ['speed', 'TURBO']]) {
+          const s = Math.ceil(g.bonusy[r]);
+          if (s > 0) bonus += `<span class="${r}">${nazwa} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`;
+        }
+      }
+      if (bonus !== w.ostatniBonus) {
+        w.ostatniBonus = bonus;
+        w.bonus.innerHTML = bonus;
+      }
+
       // Trwające combo
       if (g.combo.aktywne) {
         const c = g.combo.policz();
@@ -159,7 +184,7 @@ export class Hud {
     }
   }
 
-  berek(b, gracze) {
+  berek(b, gracze, katy) {
     const aktywny = b.wlaczony && gracze.length === 2;
     this.wiersze.forEach((w, i) => {
       let tekst = '';
@@ -177,6 +202,23 @@ export class Hud {
         w.ostatniBerek = tekst;
         w.berek.textContent = tekst;
         w.berek.className = klasa;
+      }
+      // Strzałka do drugiego gracza: w górę = prosto przed kamerą
+      let klasaS = 'hud-strzalka';
+      if (aktywny && b.przerwa <= 0 && katy) {
+        const ja = gracze[i].pozycja;
+        const on = gracze[1 - i].pozycja;
+        const rel = Math.atan2(on.x - ja.x, on.z - ja.z) - katy[i];
+        const st = Math.round((-Math.atan2(Math.sin(rel), Math.cos(rel)) * 180) / Math.PI);
+        if (w.katStrzalki !== st) {
+          w.katStrzalki = st;
+          w.strzalka.style.transform = `translateX(-50%) rotate(${st}deg)`;
+        }
+        klasaS += b.goni === i ? ' widoczny goni' : ' widoczny';
+      }
+      if (w.klasaStrzalki !== klasaS) {
+        w.klasaStrzalki = klasaS;
+        w.strzalka.className = klasaS;
       }
     });
   }

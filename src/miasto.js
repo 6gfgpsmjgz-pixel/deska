@@ -1,10 +1,10 @@
 // ============================================================
 //  MIASTO dookoła parku: ulice, ronda, kamienice, auta, drzewa
 // ============================================================
-//  Park (±125 m) otacza niski murek z czterema bramami. Za murkiem
+//  Park (±150 m) otacza niski murek z czterema bramami. Za murkiem
 //  chodnik, obwodnica z rondami w czterech narożnikach (na każdym
 //  wyspa z pomnikiem deskorolki), auta przy krawężnikach i kamienice
-//  na granicy świata (±175 m). Wszystko, w co można uderzyć, ma też
+//  na granicy świata (±200 m). Wszystko, w co można uderzyć, ma też
 //  niewidzialny element fizyki (auta, drzewa, latarnie).
 
 import * as THREE from 'three';
@@ -12,9 +12,9 @@ import { Element, ElementOkragly, skrzynia, bank, schody, funbox, quarterPipe } 
 import { Porecz } from './poreczy.js';
 import { losowe, teksturaAsfaltu, teksturaOkien, teksturaWitryn, teksturaNapisu, uvGraffiti } from './tekstury.js';
 
-export const PARK = 125;      // od środka do murku parku
-export const GRANICA = 175;   // od środka do granicy świata
-const ULICA = 150;            // oś obwodnicy
+export const PARK = 150;      // od środka do murku parku
+export const GRANICA = PARK + 50;   // od środka do granicy świata
+const ULICA = PARK + 25;      // oś obwodnicy
 const PAS = 7;                // pół szerokości jezdni
 const BRAMA = 8;              // pół szerokości bramy w murku
 const PI = Math.PI;
@@ -273,7 +273,7 @@ function kamienice(czesci, okna, witryny, murale, los) {
   let nrMuralu = 0;
   for (let k = 0; k < 4; k++) {
     const { th, p } = strona(k);
-    const maks = k % 2 === 0 ? 212 : 176;
+    const maks = k % 2 === 0 ? GRANICA + 37 : GRANICA + 1;
     let t = -maks;
     while (t < maks - 6) {
       const w = Math.min(maks - t, 12 + los() * 14);
@@ -358,19 +358,19 @@ export function zbudujMiasto(anizotropia, murale) {
     // Jezdnia: obwodnica, wjazd od bramy, pasy
     prost(-ULICA, ULICA, ULICA - PAS, ULICA + PAS);
     prost(-5, 5, PARK, ULICA - PAS);
-    for (let t = -126; t <= 126; t += 6) {
+    for (let t = 24 - ULICA; t <= ULICA - 24; t += 6) {
       if (Math.abs(t) < 9) continue;
       const [x, z] = p(t, ULICA);
       pasy.pas(x, z, wzdluz, 3, 0.25);
     }
-    linia(-130, -8, ULICA - PAS + 0.5);
-    linia(8, 130, ULICA - PAS + 0.5);
-    linia(-130, 130, ULICA + PAS - 0.5);
-    for (let t = -4; t <= 4; t++) pasy.prostokat(p(t - 0.25, 128.5), p(t + 0.25, 132.5));   // zebra
+    linia(20 - ULICA, -8, ULICA - PAS + 0.5);
+    linia(8, ULICA - 20, ULICA - PAS + 0.5);
+    linia(20 - ULICA, ULICA - 20, ULICA + PAS - 0.5);
+    for (let t = -4; t <= 4; t++) pasy.prostokat(p(t - 0.25, PARK + 3.5), p(t + 0.25, PARK + 7.5));   // zebra
 
     // Auta przy obu krawężnikach
     for (const s of [-1, 1]) {
-      for (let t = -124; t < 124; t += 7 + los() * 9) {
+      for (let t = 26 - ULICA; t < ULICA - 26; t += 7 + los() * 9) {
         if (Math.abs(t) < 14 || los() < 0.45) continue;
         const [x, z] = p(t, ULICA + s * (PAS - 1.3));
         auto(czesci, elementy, x, z, wzdluz + (s < 0 ? PI : 0), KOLORY_AUT[Math.floor(los() * KOLORY_AUT.length)]);
@@ -378,8 +378,8 @@ export function zbudujMiasto(anizotropia, murale) {
     }
 
     // Drzewa na chodnikach (pień ma fizykę)
-    for (const d of [134, 166]) {
-      for (let t = -117; t <= 117; t += 18) {
+    for (const d of [PARK + 9, ULICA + 16]) {
+      for (let t = 33 - ULICA; t <= ULICA - 33; t += 18) {
         if (Math.abs(t) < 14 || (d > ULICA && !wolne(t))) continue;
         const [x, z] = p(t + (los() - 0.5) * 2, d);
         drzewa.push([x, z, 0.85 + los() * 0.45]);
@@ -388,9 +388,9 @@ export function zbudujMiasto(anizotropia, murale) {
     }
 
     // Latarnie nad jezdnią
-    for (let t = -105; t <= 105; t += 30) {
-      const [x, z] = p(t, 141.6);
-      const [hx, hz] = p(t, 142.2);
+    for (let t = 15 - 30 * Math.ceil((ULICA - 45) / 30); t <= ULICA - 45; t += 30) {
+      const [x, z] = p(t, ULICA - 8.4);
+      const [hx, hz] = p(t, ULICA - 7.8);
       lampy.push([x, z, hx, hz]);
       elementy.push(skrzynia({ x, z, szer: 0.5, dlugosc: 0.5, wysokosc: 9, niewidoczny: true }));
     }
@@ -398,9 +398,9 @@ export function zbudujMiasto(anizotropia, murale) {
     // Ławki i kosze na zewnętrznym chodniku
     for (const t of [-100, -20, 100]) {
       if (!wolne(t)) continue;
-      const [x, z] = p(t, 171);
+      const [x, z] = p(t, ULICA + 21);
       lawka(czesci, elementy, x, z, th);
-      const [kx, kz] = p(t + 3.2, 171.2);
+      const [kx, kz] = p(t + 3.2, ULICA + 21.2);
       kosz(czesci, elementy, kx, kz);
     }
   }
@@ -410,22 +410,22 @@ export function zbudujMiasto(anizotropia, murale) {
   const W = (k) => strona(k).th + PI / 2;
   // Północ: placyk ze schodami
   {
-    const [x, z] = P(0, -60, 166);
+    const [x, z] = P(0, -60, ULICA + 16);
     elementy.push(schody({ x, z, kat: W(0), szer: 10, najazd: 7, wysokosc: 1.6, podest: 6, stopnie: 4, glebokoscStopnia: 0.7 }));
   }
   // Zachód: bank pod ścianę kamienicy
   for (const k of [3]) {
-    const [x, z] = P(k, 60, 168);
+    const [x, z] = P(k, 60, ULICA + 18);
     elementy.push(bank({ x, z, kat: strona(k).th, szer: 30, dlugosc: 4.5, wysokosc: 2.2, podest: 1.5 }));
   }
   // Południe: trzy murki (ledge) do przeskakiwania
   for (const t of [-40, 0, 40]) {
-    const [x, z] = P(2, t, 166);
+    const [x, z] = P(2, t, ULICA + 16);
     elementy.push(skrzynia({ x, z, kat: W(2), szer: 1.2, dlugosc: 10, wysokosc: 0.45, kolor: '#9c9a94' }));
   }
   // Zachód: mały funbox na chodniku
   {
-    const [x, z] = P(3, -55, 166);
+    const [x, z] = P(3, -55, ULICA + 16);
     elementy.push(funbox({ x, z, kat: W(3), szer: 6, najazd: 2.5, blat: 4, wysokosc: 0.8, kolor: '#c9b48a' }));
   }
   // Wschód: MEGA RAMPA wzdłuż chodnika. Długi podjazd na wieżę 14 m, zjazd, wybicie

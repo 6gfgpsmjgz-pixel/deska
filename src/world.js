@@ -9,10 +9,11 @@
 //  auta, drzewa i kamienice z graffiti. Świat kończy się na ±175 m.
 
 import * as THREE from 'three';
-import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody, fale, ElementOkragly, ElementPumptrack, polaczCzesci } from './teren.js';
+import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody, fale, ElementOkragly, ElementTor, gladkieNormalne, polaczCzesci } from './teren.js';
 import { zbudujMiasto, lawka, Sciany, PARK, GRANICA } from './miasto.js';
 import { Porecz, krawedzieSkrzyn } from './poreczy.js';
-import { losowe, teksturaBetonu, teksturaDrewna, teksturaChodnika, teksturaGraffiti, uvGraffiti, teksturaNieba, teksturaNapisu } from './tekstury.js';
+import { Bonusy } from './bonusy.js';
+import { losowe, teksturaSzumu, teksturaBetonu, teksturaDrewna, teksturaChodnika, teksturaGraffiti, uvGraffiti, teksturaNieba, teksturaNapisu } from './tekstury.js';
 
 export const ROZMIAR_ARENY = GRANICA; // od środka do granicy świata (metry)
 const KOLOR_MGLY = '#b4d9f2';
@@ -104,12 +105,30 @@ function zbudujElementy(czesci) {
     // ===== Okrągłe przeszkody =====
     // Okrągła Misa (lewy tył): okrągły basen z wjazdem od strony środka parku
     new ElementOkragly({ x: -65, z: 75, profil: profilMisy(6, 3.5, 75, 2.2), kolor: '#9fb6c2', otwarcie: [Math.atan2(65, -75), 1.1], coping: true }),
-    // Pumptrack (lewy róg za Okrągłą Misą): pętla z garbami i bandami
-    new ElementPumptrack({ x: -96.5, z: 106 }),
     // Rondo: okrągły wał dookoła donicy z drzewem
     new ElementOkragly({ x: 35, z: 75, profil: [[3, 0], [5.2, 1.1], [6.8, 1.1], [9, 0]], kolor: '#c8b9a6' }),
     // Donice z drzewami (drzewa dodaje _dekoracje)
     ...DONICE.map(([x, z]) => skrzynia({ x, z, szer: 3, dlugosc: 3, wysokosc: 0.6, kolor: '#9a9a94' })),
+
+    // ===== Pas przy murku (park powiększony o 25 m z każdej strony) =====
+    // Północ: halfpipe 3,3 m, długi ledge i rurka (barierka w BARIERKI)
+    quarterPipe({ x: 37, z: 137, kat: -PI / 2, szer: 14, promien: 4, maksKat: 80, podest: 2.5, kolor: '#a9b4c0' }),
+    quarterPipe({ x: 44, z: 137, kat: PI / 2, szer: 14, promien: 4, maksKat: 80, podest: 2.5, kolor: '#a9b4c0' }),
+    skrzynia({ x: 80, z: 137, kat: PI / 2, szer: 1.4, dlugosc: 14, wysokosc: 0.5, kolor: '#9c9a94' }),
+    // Wschód: schody z poręczą i dwa ledge'e
+    schody({ x: 135, z: -70, kat: 0, szer: 10, najazd: 6, wysokosc: 1.8, podest: 5, stopnie: 5, glebokoscStopnia: 0.7 }),
+    skrzynia({ x: 134, z: -20, kat: 0, szer: 1.2, dlugosc: 14, wysokosc: 0.45, kolor: '#9c9a94' }),
+    skrzynia({ x: 134, z: 25, kat: 0, szer: 1.2, dlugosc: 14, wysokosc: 0.7, kolor: '#8f8d87' }),
+    // Południe: Kocioł (głęboka okrągła misa z wjazdem od parku) i linia dwóch skoków
+    new ElementOkragly({ x: -30, z: -136, profil: profilMisy(4.5, 4, 80, 2), kolor: '#8fb0c4', otwarcie: [0, 1.0], coping: true }),
+    ...[30, 78].flatMap((x) => [
+      skocznia({ x, z: -136, kat: PI / 2, szer: 8, najazd: 14, wysokosc: 2.6, podest: 3, wybicie: 1.8, wysWybicia: 0.9, kolor: '#b98a5a' }),
+      ladowanie({ x: x + 25.8, z: -136, kat: PI / 2, szer: 8, wysokosc: 2.4, podest: 2, zjazd: 12, kolor: '#b98a5a' }),
+    ]),
+    // Zachód: wysoki bank (3 m) i kicker przed ledge'em
+    bank({ x: -127, z: -40, kat: -PI / 2, szer: 30, dlugosc: 6, wysokosc: 3, podest: 2 }),
+    kicker({ x: -132, z: 28, kat: 0, szer: 3, kolor: '#b98a5a' }),
+    skrzynia({ x: -132, z: 40, kat: 0, szer: 1.2, dlugosc: 12, wysokosc: 0.6, kolor: '#9c9a94' }),
   ];
   // Ławki do przeskakiwania (ollie)
   for (const [x, z] of [[-25, -40], [28, -55], [60, -100], [70, -106], [80, -100]]) lawka(czesci, lista, x, z, 0);
@@ -144,7 +163,17 @@ const BARIERKI = [
   [ZOLTA, [[3.4, 0.4, 22], [3.4, 1.4, 25], [3.4, 1.4, 33], [3.4, 0.4, 36]]],
   [STAL, [[62, 2.4, -16.6], [66, 2.4, -16.6], [68.8, 0.9, -16.6]]],
   [STAL, [[20, 3.15, 108.4], [25, 3.15, 108.4], [29.8, 0.9, 108.4]]],
+  [STAL, [[140.4, 2.7, -64], [140.4, 2.7, -59], [140.4, 0.9, -55.5]]],
+  [ZOLTA, [[92, 0.6, 137], [108, 0.6, 137]]],
+  [ZOLTA, [[139, 0.65, 40], [139, 0.65, 56]]],
+  ['#d64545', [[-138, 0.6, 30], [-138, 0.6, 46]]],
 ];
+
+// Nowy pumptrack w lewym tylnym rogu parku: punkty kontrolne osi toru (gładka pętla)
+const TOR = [[-135, 100], [-107.5, 97.5], [-82.5, 102.5], [-77.5, 121.5], [-87.5, 140], [-105, 127.5], [-122.5, 141.5], [-141.5, 125]];
+
+// Tablice z nazwami stref: [x, z, napis, szerokość tekstury]; tablica patrzy na środek parku
+const TABLICE = [[-110, 89, 'PUMPTRACK', 480], [60, 128, 'HALFPIPE', 480], [-46, -123, 'KOCIOŁ', 400], [22, -127, 'SKOKI', 360]];
 
 export class Swiat {
   constructor({ anizotropia = 1 } = {}) {
@@ -159,7 +188,10 @@ export class Swiat {
     const murale = new Sciany();
     this.miasto = zbudujMiasto(anizotropia, murale);
     this.elementy.push(...this.miasto.elementy);
-    this._tablica(czesci, -96.5, 89.5, Math.atan2(96.5, -89.5), 'PUMPTRACK', 480);
+    this.tor = new ElementTor({ punkty: TOR, promienBandy: 12 });
+    this.elementy.push(this.tor);
+    for (const [x, z, napis, szer] of TABLICE) this._tablica(czesci, x, z, Math.atan2(-x, -z), napis, szer);
+    this._trawniki();
     for (const t of this.miasto.tablice) this._tablica(czesci, ...t);
     this._siatkaKolizji();
 
@@ -171,10 +203,17 @@ export class Swiat {
     ];
     for (const r of this.poreczy) r.czesci(czesci, (x, z) => this.wysokosc(x, z));
 
+    // Napoje do zbierania (niedużo): na pumptracku, na szczycie megarampy, w Kotle, w halfpipie, na schodach w mieście
+    const t = Math.floor(this.tor.n * 0.3);
+    const napoje = [['skok', this.tor.X[t], this.tor.Z[t]], ['skok', 190, 11], ['skok', -30, -136], ['speed', 40.5, 137], ['speed', -50, 191]];
+    this.bonusy = new Bonusy(this.scena, napoje.map(([r, x, z]) => [r, x, z, this.wysokosc(x, z)]));
+
     this._swiatla();
     this._niebo();
     this._ziemia(anizotropia);
     this._elementy(anizotropia, czesci.concat(this.miasto.czesci));
+    this.scena.add(this.tor.siatka(new THREE.MeshLambertMaterial({ vertexColors: true, map: teksturaSzumu(anizotropia) })));
+    this._trawa(anizotropia);
     for (const m of this.miasto.siatki) this.scena.add(m);
     this._murale(murale, anizotropia);
     this._dekoracje();
@@ -315,10 +354,67 @@ export class Swiat {
     for (const e of this.elementy) e.czesci(czesci);
     const mapy = { beton: teksturaBetonu(anizotropia), drewno: teksturaDrewna(anizotropia) };
     for (const [rodzaj, geo] of polaczCzesci(czesci)) {
+      // Rampy i misy gładko cieniowane (łuki bez "schodków"), skrzynie i domy z ostrymi krawędziami
+      const gladko = rodzaj !== 'gladki';
+      if (gladko) gladkieNormalne(geo);
       this.scena.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
-        vertexColors: true, flatShading: true, map: mapy[rodzaj] || null,
+        vertexColors: true, flatShading: !gladko, map: mapy[rodzaj] || null,
       })));
     }
+  }
+
+  // Trawniki: pas wzdłuż murku parku (bez bram) i duże pole pod pumptrackiem.
+  // Drzewa tam, gdzie nic nie stoi (pnie mają fizykę).
+  _trawniki() {
+    const W = PARK - 0.5;
+    const w = PARK - 6;
+    const pola = [
+      [12, w, W, W], [-68, w, -12, W], [12, -W, W, -w], [-W, -W, -12, -w],
+      [w, -W, W, -12], [w, 12, W, W], [-W, -W, -w, -12], [-W, 12, -w, 90], [-W, 90, -68, W],
+    ];
+    const los = losowe(77);
+    const wolne = (x, z) => this.elementy.every((e) => [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]
+      .every(([a, b]) => e.wysokosc(x + a, z + b) === -Infinity));
+    const drzewa = [];
+    for (const [x0, z0, x1, z1] of pola) {
+      const krok = x1 - x0 > 60 && z1 - z0 > 50 ? 11 : 17;
+      // Wąski pas: jeden rząd drzew środkiem, szerokie pole: siatka z rozrzutem
+      const rzad = (a0, a1) => {
+        if (a1 - a0 < 10) return [(a0 + a1) / 2];
+        const l = [];
+        for (let a = a0 + krok / 2; a < a1; a += krok) l.push(a + (los() - 0.5) * 4);
+        return l;
+      };
+      for (const tx of rzad(x0, x1)) {
+        for (const tz of rzad(z0, z1)) {
+          if (Math.abs(tx) < 16 || Math.abs(tz) < 16 || !wolne(tx, tz)) continue;
+          drzewa.push([tx, tz, 0.9 + los() * 0.5]);
+        }
+      }
+    }
+    for (const [x, z] of drzewa) this.elementy.push(skrzynia({ x, z, szer: 0.6, dlugosc: 0.6, wysokosc: 3, niewidoczny: true }));
+    this.trawniki = { pola, drzewa };
+  }
+
+  _trawa(anizotropia) {
+    const poz = [];
+    const uv = [];
+    for (const [x0, z0, x1, z1] of this.trawniki.pola) {
+      for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) {
+        poz.push(x, 0.012, z);
+        uv.push(x, z);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(poz, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+      color: '#5f9a45', map: teksturaSzumu(anizotropia), depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    }));
+    m.renderOrder = 1;
+    this.scena.add(m);
   }
 
   // Tablica z napisem na dwóch słupkach (słupki mają fizykę), napis po obu stronach
@@ -416,7 +512,7 @@ export class Swiat {
     this.scena.add(slupy, lampy);
 
     // Drzewa w donicach i na chodnikach miasta: [x, z, skala, wysokość podstawy]
-    const drzewa = [...DONICE.map(([x, z]) => [x, z, 1, 0.6]), ...this.miasto.drzewa.map(([x, z, s]) => [x, z, s, 0])];
+    const drzewa = [...DONICE.map(([x, z]) => [x, z, 1, 0.6]), ...[...this.miasto.drzewa, ...this.trawniki.drzewa].map(([x, z, s]) => [x, z, s, 0])];
     const pien = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.22, 2.2, 6),
       new THREE.MeshLambertMaterial({ color: '#7a5230' }), drzewa.length);
     const korona = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.5, 1),

@@ -65,7 +65,7 @@ export class PodzielonyEkran {
     if (natychmiast) {
       this.katy[i] = gracz.kat;
     } else {
-      const tempo = gracz.naZiemi ? 5 : 0.6;
+      const tempo = gracz.naZiemi || gracz.grind ? 5 : 0.6;
       this.katy[i] += zawin(gracz.kat - this.katy[i]) * (1 - Math.exp(-dt * tempo));
     }
     const kx = Math.sin(this.katy[i]);

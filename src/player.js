@@ -66,6 +66,7 @@ export const JAZDA = {
   pompowanie: 7,         // m/s²: gałka do przodu na zjeździe (np. z garbu pumptracku) dodaje prędkości
   maksPompowanie: 15,    // m/s: do tej prędkości działa pompowanie
   tarcieGrinda: 0.8,     // m/s²: zwalnianie na barierce
+  bonusSkok: 1.3,        // napój SKOK: tyle razy mocniejsze wybicie (skok ~1,7 raza wyżej)
   energiaZaCombo: 2000,  // combo za tyle punktów dopełnia cały pasek (najwyżej pół paska naraz)
 };
 
@@ -132,6 +133,7 @@ export class Gracz {
     this.grind = null;
     this.poGrindzie = 0;       // s, przez które nie łapie znowu barierki
     this.magnes = false;       // Y trzymane: łatwiej trafić na barierkę
+    this.bonusy = { skok: 0, speed: 0 };   // ile sekund jeszcze działa napój
     // Speed (RT)
     this.energia = 1;          // pasek SPEED (0..1)
     this.zmeczony = false;     // pasek opróżniony: speed nie działa, aż trochę się odnowi
@@ -168,6 +170,8 @@ export class Gracz {
     this.flip = null;
     this.grab = null;
     this.grind = null;
+    this.bonusy.skok = 0;
+    this.bonusy.speed = 0;
     this.obrotZadany = 0;
     this.zatrzaskGalki = false;
     this.combo.wyczysc();
@@ -190,6 +194,8 @@ export class Gracz {
     this.czasOdOllie += dt;
     this.czasOdLadowania += dt;
     this.poGrindzie = Math.max(0, this.poGrindzie - dt);
+    this.bonusy.skok = Math.max(0, this.bonusy.skok - dt);
+    this.bonusy.speed = Math.max(0, this.bonusy.speed - dt);
     this.magnes = !!(wejscie && this.wywrotka <= 0 && wejscie.wcisniety(P.Y));
 
     if (this.wywrotka > 0) {
@@ -214,7 +220,7 @@ export class Gracz {
         } else {
           this.ladujeSkok = false;
           const sila = Math.min(1, this.trzymanieA / J.czasLadowaniaSkoku);
-          const skok = J.skokMin + (J.skokMaks - J.skokMin) * sila;
+          const skok = (J.skokMin + (J.skokMaks - J.skokMin) * sila) * (this.bonusy.skok > 0 ? J.bonusSkok : 1);
           if (this.grind) {
             this._zeskok(skok);
           } else if (this.naZiemi) {
@@ -353,7 +359,7 @@ export class Gracz {
     if (this.chceSprint && Math.abs(gh) < 0.6) {
       // Speed: szybkie odpychanie do większej prędkości, kosztem paska energii
       this.sprint = true;
-      this.energia -= J.energiaZuzycie * h;
+      if (this.bonusy.speed <= 0) this.energia -= J.energiaZuzycie * h;
       if (this.energia <= 0) {
         this.energia = 0;
         this.zmeczony = true;
@@ -607,6 +613,16 @@ export class Gracz {
     p.set(nx, ny, nz);
     this.predkosc = Math.hypot(v.x, v.z);
     if (ny <= hn) this._ladowanie(hn, swiat);
+  }
+
+  // Zebrany napój (bonusy.js): rodzaj 'skok' albo 'speed', czas w sekundach
+  dajBonus(rodzaj, czas) {
+    this.bonusy[rodzaj] = czas;
+    if (rodzaj === 'speed') {
+      this.energia = 1;
+      this.zmeczony = false;
+    }
+    this.zdarzenia.push({ typ: 'bonus', rodzaj });
   }
 
   // ---------- Grind (jazda po barierce) ----------

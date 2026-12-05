@@ -3,12 +3,14 @@
 Gra o deskorolce dla dwóch graczy na podzielonym ekranie. Działa w przeglądarce
 Microsoft Edge na Xbox One (dwa pady), a do testów także na laptopie.
 
-Obecny stan: **etap 6** (etap 5 na razie pominięty): skatepark „Betonowy Ogród” (250 × 250 m) z rampami i przeszkodami
-(kickery, funbox, piramida, halfpipe, mini-halfpipe, basen, schody, Skocznia przez przerwę,
-duży quarter pipe, najwyższa rampa Ściana, Okrągła Misa, Rondo i Pumptrack). Park stoi w środku miasta
-(świat 350 × 350 m): przez cztery bramy wyjeżdża się na ulice z czterema rondami, autami, drzewami,
-spotami (schody, banki pod ścianę, murki) i kamienicami z graffiti. Skaterzy skaczą, robią triki w locie (flipy, graby, obroty),
-zbierają punkty w combo i mają speed (RT). Plan całej gry jest w pliku [PROJEKT_GRY.md](PROJEKT_GRY.md).
+Obecny stan: **etap 6** (z etapu 5 są już grindy): skatepark „Betonowy Ogród” (300 × 300 m) z rampami i przeszkodami
+(kickery, funbox, piramida, dwa halfpipe'y, mini-halfpipe, basen, Kocioł, schody z poręczami, linia skoków,
+Skocznia przez przerwę, duży quarter pipe, najwyższa rampa Ściana, Okrągła Misa, Rondo i duży asfaltowy
+pumptrack na trawie). Park stoi w środku miasta (świat 400 × 400 m): przez cztery bramy wyjeżdża się na ulice
+z czterema rondami, autami, drzewami, spotami (schody, bank pod ścianę, murki, megarampa 14 m na rusztowaniu)
+i kamienicami z graffiti. Skaterzy skaczą, robią triki w locie (flipy, graby, obroty), grindują po barierkach,
+ławkach i murkach, zbierają punkty w combo, mają speed (RT) i zbierają napoje (SKOK: wyższe skoki przez minutę,
+TURBO: speed bez końca przez 30 s). W berku mała strzałka pokazuje, gdzie jest drugi gracz. Plan całej gry jest w pliku [PROJEKT_GRY.md](PROJEKT_GRY.md).
 
 ## Sterowanie (etap 4)
 
@@ -20,6 +22,7 @@ zbierają punkty w combo i mają speed (RT). Plan całej gry jest w pliku [PROJE
 | X + kierunek | w locie: flip (9 różnych: bez kierunku i 8 kierunków gałki albo krzyżaka) |
 | B + kierunek | w locie: grab, trzymaj B = więcej punktów, puść przed lądowaniem; w menu: cofnij |
 | LB / RB | w locie: szybki obrót o 180° w lewo / w prawo |
+| wylądowanie wzdłuż barierki, ławki, murku | grind (Szlif, Poręcz, Ślizg); Y trzymane pomaga trafić, A = zeskok |
 | Y | w menu: test padów; w pauzie: wyjście do menu |
 | X w pauzie | **berek** dla dwóch graczy: włącz / wyłącz (dotknięcie = zamiana ról, runda 2 min, wygrywa ten, kto krócej był berkiem) |
 | Menu albo przytrzymanie LB+RB | pauza (z listą przycisków) |
