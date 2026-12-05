@@ -1,0 +1,277 @@
+/* ===== Podstawy ===== */
+:root {
+  --kolor-g1: #ff8a1f;   /* gracz 1: pomarańczowy */
+  --kolor-g2: #2f8bff;   /* gracz 2: niebieski */
+  --tlo: #0b1020;
+  --tekst: #f4f6ff;
+  --przygaszony: #9aa4c4;
+  --btn-a: #5dc21e;
+  --btn-b: #e8383d;
+  --btn-x: #2d7ff9;
+  --btn-y: #f5c518;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--tlo);
+  color: var(--tekst);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+body.w-grze { cursor: none; }
+
+#plotno {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+.ukryty { display: none !important; }
+
+/* ===== Ekrany menu ===== */
+/* Margines 5% to "bezpieczna strefa" telewizora: część TV ucina brzegi obrazu. */
+.ekran {
+  position: fixed;
+  inset: 0;
+  padding: 5vh 5vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.2vh;
+  background: rgba(8, 12, 26, 0.78);
+  text-align: center;
+  z-index: 10;
+}
+.ekran.przezroczysty { background: rgba(8, 12, 26, 0.6); }
+
+h1 {
+  margin: 0;
+  font-size: 6vh;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tytul { line-height: 0.9; font-weight: 900; font-style: italic; text-transform: uppercase; }
+.tytul-gora { font-size: 13vh; color: var(--kolor-g1); text-shadow: 0.6vh 0.6vh 0 #000; }
+.tytul-dol { font-size: 10vh; color: var(--kolor-g2); text-shadow: 0.6vh 0.6vh 0 #000; }
+
+.wielki-przycisk {
+  font: inherit;
+  font-size: 4.4vh;
+  font-weight: 800;
+  color: var(--tekst);
+  background: rgba(255, 255, 255, 0.08);
+  border: 0.4vh solid rgba(255, 255, 255, 0.5);
+  border-radius: 2vh;
+  padding: 2.2vh 5vh;
+  cursor: pointer;
+  animation: puls 1.6s ease-in-out infinite;
+}
+.wielki-przycisk:focus { outline: 0.5vh solid var(--btn-y); }
+
+@keyframes puls {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+.podpowiedz { margin: 0; font-size: 2.8vh; color: var(--przygaszony); }
+.podpowiedz.duzy { font-size: 3.6vh; color: var(--tekst); }
+.podpowiedz.maly { font-size: 2.1vh; }
+.uwagi { margin: 0; font-size: 2.6vh; color: var(--btn-y); max-width: 80vw; }
+.wersja { position: absolute; bottom: 4vh; right: 5vw; margin: 0; font-size: 1.9vh; color: var(--przygaszony); }
+
+/* Okrągłe "przyciski pada" w tekście */
+.btn-a, .btn-b, .btn-x, .btn-y {
+  display: inline-block;
+  min-width: 1.6em;
+  height: 1.6em;
+  line-height: 1.6em;
+  border-radius: 50%;
+  font-weight: 900;
+  color: #fff;
+  text-align: center;
+  font-size: 0.9em;
+}
+.btn-a { background: var(--btn-a); }
+.btn-b { background: var(--btn-b); }
+.btn-x { background: var(--btn-x); }
+.btn-y { background: var(--btn-y); color: #222; }
+
+/* ===== Lobby ===== */
+.sloty { display: flex; gap: 4vw; }
+.slot {
+  width: 36vw;
+  height: 34vh;
+  border-radius: 2.5vh;
+  border: 0.5vh dashed rgba(255, 255, 255, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5vh;
+  font-size: 3.2vh;
+  background: rgba(255, 255, 255, 0.04);
+}
+.slot .nazwa { font-size: 5.5vh; font-weight: 900; font-style: italic; }
+.slot .urzadzenie { font-size: 2.4vh; color: var(--przygaszony); }
+.slot .status { font-size: 3.2vh; font-weight: 800; }
+.slot.zajety { border-style: solid; background: rgba(255, 255, 255, 0.08); }
+.slot.gotowy .status { color: var(--btn-a); }
+.slot.pusty { color: var(--przygaszony); }
+.odliczanie { margin: 0; font-size: 5vh; font-weight: 900; min-height: 6vh; color: var(--btn-a); }
+
+/* ===== Test padów ===== */
+.ekran#ekran-test { justify-content: flex-start; gap: 1.6vh; overflow: hidden; }
+.test-pady { display: flex; flex-wrap: wrap; gap: 1.6vh; justify-content: center; width: 100%; }
+.karta-pada {
+  width: 43vw;
+  padding: 1.4vh 1.6vh;
+  border-radius: 1.6vh;
+  background: rgba(255, 255, 255, 0.07);
+  text-align: left;
+  font-size: 1.9vh;
+}
+.karta-pada.brak { opacity: 0.45; }
+.karta-pada .naglowek { font-size: 2.4vh; font-weight: 800; margin-bottom: 0.4vh; }
+.karta-pada .id { color: var(--przygaszony); font-size: 1.7vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.karta-pada .ostatni { font-size: 2.2vh; margin: 0.6vh 0; }
+.karta-pada .ostatni b { color: var(--btn-y); }
+.karta-pada .uklad { display: flex; gap: 1.6vh; align-items: center; }
+.przyciski { display: flex; flex-wrap: wrap; gap: 0.6vh; flex: 1; }
+.przycisk {
+  position: relative;
+  min-width: 4.6vh;
+  padding: 0.5vh 0.7vh;
+  border-radius: 0.8vh;
+  background: rgba(255, 255, 255, 0.1);
+  text-align: center;
+  font-weight: 700;
+  overflow: hidden;
+}
+.przycisk .wypelnienie {
+  position: absolute;
+  left: 0; bottom: 0; top: 0;
+  width: 0;
+  background: var(--btn-a);
+  opacity: 0.85;
+}
+.przycisk span { position: relative; }
+.galka {
+  position: relative;
+  width: 9vh;
+  height: 9vh;
+  border-radius: 50%;
+  border: 0.3vh solid rgba(255, 255, 255, 0.4);
+  flex: none;
+}
+.galka .kropka {
+  position: absolute;
+  width: 2vh;
+  height: 2vh;
+  margin: -1vh 0 0 -1vh;
+  border-radius: 50%;
+  background: var(--btn-y);
+  left: 50%;
+  top: 50%;
+}
+.galka .podpis { position: absolute; bottom: -2.4vh; width: 100%; text-align: center; font-size: 1.5vh; color: var(--przygaszony); }
+.pasek-powrotu { width: 30vw; height: 0.8vh; background: rgba(255, 255, 255, 0.1); border-radius: 0.4vh; overflow: hidden; }
+.pasek-powrotu div { height: 100%; width: 0; background: var(--btn-b); }
+.diagnostyka {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6vh 2vw;
+  font-size: 1.8vh;
+  text-align: left;
+  color: var(--przygaszony);
+}
+.diagnostyka b { color: var(--tekst); }
+.diagnostyka .ok { color: var(--btn-a); }
+.diagnostyka .zle { color: var(--btn-b); }
+
+/* ===== HUD w grze ===== */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.hud-gracz {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  padding: 2.2vh 5vw;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  font-weight: 800;
+  text-shadow: 0.25vh 0.25vh 0 rgba(0, 0, 0, 0.7);
+}
+.hud-gracz .nazwa { font-size: 3.4vh; font-style: italic; }
+.hud-gracz .urzadzenie { font-size: 1.8vh; opacity: 0.85; font-style: normal; }
+.hud-gracz .predkosc { font-size: 4.2vh; text-align: right; }
+.hud-gracz .predkosc small { font-size: 2vh; }
+.hud-linia { position: absolute; left: 0; width: 100%; height: 0.5vh; background: #000; top: calc(50% - 0.25vh); }
+.hud-pomoc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 1vh 2.4vh;
+  border-radius: 1.2vh;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 2.3vh;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: opacity 1s;
+}
+
+/* ===== Drobiazgi ===== */
+.fps {
+  position: fixed;
+  top: 1vh;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 700 1.7vh/1 Consolas, monospace;
+  color: rgba(255, 255, 255, 0.75);
+  background: rgba(0, 0, 0, 0.45);
+  padding: 0.4vh 0.8vh;
+  border-radius: 0.6vh;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.komunikat {
+  position: fixed;
+  left: 50%;
+  bottom: 8vh;
+  transform: translateX(-50%);
+  padding: 1.4vh 3vh;
+  border-radius: 1.4vh;
+  background: rgba(0, 0, 0, 0.8);
+  font-size: 2.6vh;
+  font-weight: 700;
+  z-index: 30;
+}
+
+#bledy {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  background: #b3141b;
+  color: #fff;
+  font: 600 18px/1.35 Consolas, monospace;
+  padding: 8px 16px;
+  max-height: 40vh;
+  overflow: hidden;
+}

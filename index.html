@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Bracia na Desce</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Ekran błędów. Na Xboxie nie ma konsoli przeglądarki, więc każdy błąd
+       pokazujemy na czerwonym pasku na dole ekranu. Ten skrypt jest zwykły
+       (nie moduł), żeby działał nawet wtedy, gdy moduły gry się nie wczytają. -->
+  <script>
+    (function () {
+      var lista = null;
+      function pokazBlad(tekst) {
+        if (!lista || !lista.isConnected) {
+          lista = document.createElement('div');
+          lista.id = 'bledy';
+          (document.body || document.documentElement).appendChild(lista);
+        }
+        var linia = document.createElement('div');
+        linia.textContent = '⚠ ' + tekst;
+        lista.appendChild(linia);
+        while (lista.childNodes.length > 6) lista.removeChild(lista.firstChild);
+        return linia;
+      }
+      window.__pokazBlad = pokazBlad;
+
+      // capture = true łapie też pliki, które się nie wczytały (np. brak skryptu)
+      window.addEventListener('error', function (e) {
+        var cel = e.target;
+        if (cel && cel !== window && (cel.src || cel.href)) {
+          pokazBlad('Nie udało się wczytać pliku: ' + (cel.src || cel.href));
+          return;
+        }
+        var gdzie = e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '';
+        pokazBlad((e.message || 'Nieznany błąd') + gdzie);
+      }, true);
+
+      window.addEventListener('unhandledrejection', function (e) {
+        var r = e.reason;
+        pokazBlad('Błąd: ' + (r && r.message ? r.message : r));
+      });
+
+      // Jeśli gra nie wystartuje w ciągu 10 s, mówimy o tym wprost.
+      setTimeout(function () {
+        if (!window.__graWystartowala) {
+          pokazBlad('Gra jeszcze nie wystartowała. Poczekaj chwilę albo odśwież stronę. ' +
+            'Jeśli to się powtarza, zrób zdjęcie tego ekranu.').id = 'blad-startu';
+        }
+      }, 10000);
+    })();
+  </script>
+
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="plotno"></canvas>
+
+  <!-- HUD w trakcie gry (wypełniany przez src/ui/hud.js) -->
+  <div id="hud" class="ukryty"></div>
+
+  <!-- Ekran startowy -->
+  <section id="ekran-start" class="ekran ukryty">
+    <div class="tytul">
+      <div class="tytul-gora">BRACIA</div>
+      <div class="tytul-dol">NA DESCE</div>
+    </div>
+    <button id="przycisk-start" class="wielki-przycisk">Naciśnij <span class="btn-a">A</span>, aby zacząć</button>
+    <p class="podpowiedz">Na laptopie: kliknij albo naciśnij <b>J</b> / <b>Enter</b></p>
+    <p id="start-uwagi" class="uwagi"></p>
+    <p class="wersja">Etap 1 · test padów i podzielonego ekranu</p>
+  </section>
+
+  <!-- Dołączanie graczy -->
+  <section id="ekran-lobby" class="ekran ukryty">
+    <h1>Kto jedzie?</h1>
+    <div class="sloty">
+      <div class="slot" id="slot-1"></div>
+      <div class="slot" id="slot-2"></div>
+    </div>
+    <p id="lobby-odliczanie" class="odliczanie"></p>
+    <p class="podpowiedz">
+      <span class="btn-a">A</span> dołącz / gotowy &nbsp;·&nbsp;
+      <span class="btn-b">B</span> cofnij &nbsp;·&nbsp;
+      <span class="btn-y">Y</span> test padów
+    </p>
+    <p class="podpowiedz maly">Laptop: gracz 1 = <b>J</b> (A), <b>K</b> (B), <b>I</b> (Y) · gracz 2 = <b>Enter</b> (A), <b>Shift prawy</b> (B), <b>Numpad 4</b> (Y)</p>
+  </section>
+
+  <!-- Test padów -->
+  <section id="ekran-test" class="ekran ukryty">
+    <h1>Test padów</h1>
+    <p class="podpowiedz">Naciśnij dowolny przycisk na każdym padzie, żeby przeglądarka go zobaczyła.
+      <span class="btn-y">Y</span> = test wibracji · przytrzymaj <span class="btn-b">B</span> (2 s), aby wrócić.</p>
+    <div id="test-pady" class="test-pady"></div>
+    <div id="test-powrot" class="pasek-powrotu"><div></div></div>
+    <div id="test-diagnostyka" class="diagnostyka"></div>
+  </section>
+
+  <!-- Pauza -->
+  <section id="ekran-pauza" class="ekran ukryty przezroczysty">
+    <h1>Pauza</h1>
+    <p id="pauza-info" class="uwagi"></p>
+    <p class="podpowiedz duzy">
+      <span class="btn-a">A</span> graj dalej &nbsp;·&nbsp;
+      <span class="btn-y">Y</span> wyjdź do menu
+    </p>
+  </section>
+
+  <div id="fps" class="fps"></div>
+  <div id="komunikat" class="komunikat ukryty"></div>
+
+  <script nomodule>
+    document.body.innerHTML = '<p style="color:#fff;font:24px sans-serif;padding:40px">' +
+      'Ta przeglądarka jest za stara, żeby uruchomić grę.</p>';
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
