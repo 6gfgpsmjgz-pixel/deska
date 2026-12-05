@@ -62,7 +62,15 @@ export class Hud {
       combo.innerHTML = '<div class="triki"></div><div class="wartosc"></div>';
       this.el.appendChild(combo);
 
+      // Berek (minigra): kto goni, czas rundy i odległość do drugiego gracza
+      const berek = document.createElement('div');
+      berek.className = 'hud-berek';
+      berek.style.top = `calc(${(i * 100) / n}% + 12vh)`;
+      this.el.appendChild(berek);
+
       this.wiersze.push({
+        berek,
+        ostatniBerek: '',
         el: w,
         predkosc: w.querySelector('.predkosc span'),
         punkty: w.querySelector('.punkty span'),
@@ -149,6 +157,28 @@ export class Hud {
       this.czasPomocy -= dt;
       if (this.czasPomocy <= 0) this.pomoc.style.opacity = '0';
     }
+  }
+
+  berek(b, gracze) {
+    const aktywny = b.wlaczony && gracze.length === 2;
+    this.wiersze.forEach((w, i) => {
+      let tekst = '';
+      let klasa = 'hud-berek';
+      if (aktywny) {
+        const zegar = `${Math.floor(b.czas / 60)}:${String(Math.floor(b.czas % 60)).padStart(2, '0')}`;
+        const dyst = Math.round(b.odleglosc(gracze));
+        if (b.przerwa > 0) tekst = 'BEREK: nowa runda za chwilę';
+        else if (b.goni === i) { tekst = `BEREK ${zegar} · GONISZ! (${dyst} m)`; klasa += ' goni'; }
+        else tekst = `BEREK ${zegar} · UCIEKAJ! (${dyst} m)`;
+        tekst += ` · byłeś berkiem: ${Math.round(b.czasBerka[i])} s`;
+        klasa += ' widoczny';
+      }
+      if (w.ostatniBerek !== tekst) {
+        w.ostatniBerek = tekst;
+        w.berek.textContent = tekst;
+        w.berek.className = klasa;
+      }
+    });
   }
 
   _ustawCombo(w, stan, triki, wartosc) {

@@ -5,6 +5,7 @@
 import { P } from './input.js';
 import { Gracz } from './player.js';
 import { Hud } from './ui/hud.js';
+import { Berek } from './berek.js';
 import { ochronaPrzedWyjsciem, nieUsypiajEkranu } from './platform.js';
 
 // Miejsca startowe: obok siebie przed żółtą linią, przodem w stronę +Z
@@ -20,6 +21,7 @@ export class Rozgrywka {
     this.gracze = [];      // Gracz (w tej samej kolejności)
     this.pauza = false;
     this.zatrzaskLBRB = false;
+    this.berek = new Berek();
   }
 
   pokaz({ uczestnicy }) {
@@ -37,6 +39,7 @@ export class Rozgrywka {
     this.gracze.forEach((g, i) => ekran.sledz(i, g, 0, swiat, true));
 
     this.hud.zbuduj(uczestnicy);
+    this.berek.wlaczony = false;
     this._ustawPauze(false);
     document.body.classList.add('w-grze');
     ochronaPrzedWyjsciem(true);
@@ -66,6 +69,7 @@ export class Rozgrywka {
     }
 
     this.hud.aktualizuj(dt, this.gracze);
+    this.hud.berek(this.berek, this.gracze);
     // Kamery śledzą graczy także w pauzie (stoją w miejscu)
     this.gracze.forEach((g, i) => this.app.ekran.sledz(i, g, this.pauza ? 0 : dt, this.app.swiat));
   }
@@ -74,6 +78,7 @@ export class Rozgrywka {
     const swiat = this.app.swiat;
     this.gracze.forEach((g, i) => g.aktualizuj(dt, this.uczestnicy[i].urzadzenie, swiat));
     if (this.gracze.length === 2) Gracz.rozepchnij(this.gracze[0], this.gracze[1], swiat);
+    if (this.berek.wlaczony && this.gracze.length === 2) this._obsluzBerka(this.berek.aktualizuj(dt, this.gracze));
 
     // Wibracje i napisy: uderzenia, twarde lądowania, wywrotki
     this.gracze.forEach((g, i) => {
@@ -96,6 +101,25 @@ export class Rozgrywka {
         }
       }
       g.zdarzenia.length = 0;
+    });
+  }
+
+  _obsluzBerka(z) {
+    if (!z) return;
+    const b = this.berek;
+    const st = this.app.sterowanie;
+    this.uczestnicy.forEach((u, i) => {
+      if (z.typ === 'zlapany') {
+        st.wibruj(u.urzadzenie, 0.8, 250);
+        if (i === b.goni) this.hud.napis(i, 'ZŁAPANY!', 'zly', 'Teraz Ty gonisz');
+        else this.hud.napis(i, 'MASZ GO!', '', 'Teraz uciekaj');
+      } else if (z.typ === 'koniec') {
+        st.wibruj(u.urzadzenie, 0.6, 400);
+        this.hud.napis(i, z.wygrany === i ? 'WYGRANA!' : 'KONIEC RUNDY', z.wygrany === i ? '' : 'sredni',
+          `Wygrywa Gracz ${this.uczestnicy[z.wygrany].nr} (krócej był berkiem)`);
+      } else if (z.typ === 'start') {
+        this.hud.napis(i, 'BEREK!', '', i === b.goni ? 'Ty gonisz' : 'Uciekaj!');
+      }
     });
   }
 
@@ -138,6 +162,13 @@ export class Rozgrywka {
       if (!d.podlaczony) continue;
       if (d.wlasnieWcisniety(P.A) || d.wlasnieWcisniety(P.MENU)) wroc = true;
       if (d.wlasnieWcisniety(P.Y)) wyjdz = true;
+      if (d.wlasnieWcisniety(P.X) && this.gracze.length === 2) {
+        this.berek.przelacz();
+        this.app.komunikat(this.berek.wlaczony
+          ? `Berek włączony! Gonisz: Gracz ${this.uczestnicy[this.berek.goni].nr}. Naciśnij A, żeby grać.`
+          : 'Berek wyłączony: wolna jazda.');
+        if (this.berek.wlaczony) this._obsluzBerka({ typ: 'start' });
+      }
       if (d.trzymany(P.LB) > 0.4 && d.trzymany(P.RB) > 0.4) lbrb = true;
     }
     if (lbrb && !this.zatrzaskLBRB) wroc = true;

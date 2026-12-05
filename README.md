@@ -19,6 +19,7 @@ zbierają punkty w combo i mają speed (RT). Plan całej gry jest w pliku [PROJE
 | B + kierunek | w locie: grab, trzymaj B = więcej punktów, puść przed lądowaniem; w menu: cofnij |
 | LB / RB | w locie: szybki obrót o 180° w lewo / w prawo |
 | Y | w menu: test padów; w pauzie: wyjście do menu |
+| X w pauzie | **berek** dla dwóch graczy: włącz / wyłącz (dotknięcie = zamiana ról, runda 2 min, wygrywa ten, kto krócej był berkiem) |
 | Menu albo przytrzymanie LB+RB | pauza (z listą przycisków) |
 
 **Punkty:** combo = suma punktów trików z jednego skoku × liczba trików. Obrót mnoży punkty
