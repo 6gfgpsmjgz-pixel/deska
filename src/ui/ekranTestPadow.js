@@ -71,7 +71,7 @@ export class EkranTestPadow {
     for (let i = 0; i < 4; i++) {
       const k = this.karty[i];
       const pad = pady[i];
-      if (!pad || !pad.connected) {
+      if (!pad || pad.connected === false || !pad.buttons) {
         k.karta.classList.add('brak');
         k.stan.textContent = 'nie widać';
         continue;

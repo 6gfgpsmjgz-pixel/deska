@@ -100,6 +100,22 @@ h1 {
 .uwagi { margin: 0; font-size: 2.6vh; color: var(--btn-y); max-width: 80vw; }
 .wersja { position: absolute; bottom: 4vh; right: 5vw; margin: 0; font-size: 1.9vh; color: var(--przygaszony); }
 
+/* Link do strony diagnostycznej: da się go kliknąć kursorem nawet wtedy, gdy pad nie trafia do gry */
+.link-diag {
+  position: absolute;
+  bottom: 3.4vh;
+  left: 5vw;
+  padding: 1vh 2vh;
+  border-radius: 1vh;
+  background: rgba(255, 255, 255, 0.12);
+  border: 0.25vh solid rgba(255, 255, 255, 0.35);
+  color: var(--tekst);
+  font-size: 2.2vh;
+  font-weight: 700;
+  text-decoration: none;
+}
+.link-diag:hover, .link-diag:focus { background: rgba(255, 255, 255, 0.25); }
+
 /* Okrągłe "przyciski pada" w tekście */
 .btn-a, .btn-b, .btn-x, .btn-y {
   display: inline-block;

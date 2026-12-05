@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deska – diagnostyka padów</title>
+  <link rel="icon" href="data:,">
+  <!-- Samodzielna strona: bez modułów i bez grafiki 3D, żeby działała nawet wtedy,
+       gdy gra się nie wczytuje. Pokazuje wszystko, co przeglądarka dostaje od padów. -->
+  <style>
+    /* Rozmiary w vh: całość ma się zmieścić na jednym zdjęciu ekranu telewizora */
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; color: #f4f6ff;
+      font: 2.4vh/1.3 "Segoe UI", system-ui, sans-serif; }
+    body { padding: 2.5vh 3vw; box-sizing: border-box; display: flex; flex-direction: column; gap: 1.2vh; }
+    .gora { display: flex; justify-content: space-between; align-items: center; }
+    h1 { margin: 0; font-size: 4.2vh; }
+    .instrukcja { margin: 0; color: #9aa4c4; font-size: 2.3vh; }
+    .instrukcja b { color: #fff; }
+    #wynik { font-size: 3.3vh; font-weight: 800; padding: 1vh 1.6vh; border-radius: 1vh; }
+    .dobrze { background: #1f6f2a; } .zle { background: #8a1c20; } .srednio { background: #8a6a10; }
+    .kolumny { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.6vw; }
+    .prawa { display: flex; flex-direction: column; gap: 1.2vh; min-height: 0; }
+    .ramka { background: rgba(255,255,255,0.07); border-radius: 1vh; padding: 1vh 1.4vh; overflow: hidden; }
+    .ramka h2 { margin: 0 0 0.6vh; font-size: 2.5vh; }
+    .pad { margin-bottom: 0.9vh; font-size: 2.1vh; }
+    .pad b { color: #f5c518; }
+    .wylaczony { opacity: 0.45; }
+    #log { font-family: Consolas, monospace; font-size: 1.75vh; }
+    #log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #info { font-family: Consolas, monospace; font-size: 1.65vh; }
+    #info div { word-break: break-all; }
+    a.powrot { padding: 1vh 2.2vh; border-radius: 1vh; background: #2f8bff; color: #fff; font-weight: 800;
+      text-decoration: none; font-size: 2.6vh; }
+  </style>
+</head>
+<body>
+  <div class="gora">
+    <h1>Diagnostyka padów</h1>
+    <a class="powrot" href="./">← Wróć do gry</a>
+  </div>
+  <p class="instrukcja">
+    1. Przytrzymaj na padzie <b>Menu (☰) przez 3 sekundy</b>. Jeśli pojawi się menu, wybierz <b>„Use game controls”</b>.
+    2. Naciskaj <b>A, B, X, Y</b> i ruszaj <b>gałkami</b> na obu padach.
+    3. <b>Zrób zdjęcie całego ekranu</b> telefonem.
+  </p>
+  <div id="wynik" class="srednio">Czekam na sygnał z padów…</div>
+  <div class="kolumny">
+    <div class="ramka">
+      <h2>Pady widziane przez stronę (Gamepad API)</h2>
+      <div id="pady"></div>
+    </div>
+    <div class="prawa">
+      <div class="ramka" style="flex:1">
+        <h2>Ostatnie zdarzenia</h2>
+        <div id="log"></div>
+      </div>
+      <div class="ramka">
+        <h2>Przeglądarka</h2>
+        <div id="info"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var start = performance.now();
+      var log = [];
+      var licz = { klatki: 0, bledy: 0, klawisze: 0, kursor: 0, podlaczenia: 0 };
+      var ostatniBlad = '';
+      var ostatniKursor = 0, ostatniPad = 0, ostatniKlawiszPada = 0;
+      var kiedykolwiek = {};       // indeks pada → zbiór przycisków, które kiedyś były wciśnięte
+      var maksOsi = {};            // indeks pada → największe wychylenie gałek
+
+      function czas() { return ((performance.now() - start) / 1000).toFixed(1) + 's'; }
+      function dodaj(t) {
+        log.unshift(czas() + ' ' + t);
+        if (log.length > 11) log.pop();
+      }
+      function esc(t) { return String(t).replace(/[&<>]/g, function (z) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[z]; }); }
+
+      try {
+        if ('gamepadInputEmulation' in navigator) {
+          navigator.gamepadInputEmulation = 'gamepad';
+          dodaj('ustawiono gamepadInputEmulation = gamepad');
+        }
+      } catch (e) { dodaj('gamepadInputEmulation błąd: ' + e.message); }
+
+      window.addEventListener('gamepadconnected', function (e) {
+        licz.podlaczenia++;
+        dodaj('gamepadconnected #' + e.gamepad.index + ' "' + e.gamepad.id + '" mapping=' + (e.gamepad.mapping || '(brak)'));
+      });
+      window.addEventListener('gamepaddisconnected', function (e) { dodaj('gamepaddisconnected #' + e.gamepad.index); });
+      window.addEventListener('keydown', function (e) {
+        licz.klawisze++;
+        if (/^Gamepad/.test(e.key) || (e.keyCode >= 195 && e.keyCode <= 218)) ostatniKlawiszPada = performance.now();
+        dodaj('keydown key="' + e.key + '" code="' + e.code + '" keyCode=' + e.keyCode);
+        if (e.key !== 'F5') e.preventDefault();
+      }, true);
+      window.addEventListener('pointermove', function () { licz.kursor++; ostatniKursor = performance.now(); });
+      ['pointerdown', 'contextmenu'].forEach(function (typ) {
+        window.addEventListener(typ, function (e) {
+          ostatniKursor = performance.now();
+          dodaj(typ + ' (' + (e.pointerType || 'mysz') + ') x=' + Math.round(e.clientX) + ' y=' + Math.round(e.clientY));
+          if (typ === 'contextmenu') e.preventDefault();
+        });
+      });
+      window.addEventListener('focus', function () { dodaj('strona dostała fokus'); });
+      window.addEventListener('blur', function () { dodaj('strona straciła fokus'); });
+      document.addEventListener('visibilitychange', function () { dodaj('widoczność: ' + document.visibilityState); });
+      document.addEventListener('fullscreenchange', function () { dodaj('pełny ekran: ' + (document.fullscreenElement ? 'tak' : 'nie')); });
+
+      var elPady = document.getElementById('pady');
+      var elLog = document.getElementById('log');
+      var elInfo = document.getElementById('info');
+      var elWynik = document.getElementById('wynik');
+      var ostatnieRysowanie = 0;
+
+      function petla() {
+        requestAnimationFrame(petla);
+        licz.klatki++;
+        var pady = null;
+        try {
+          pady = navigator.getGamepads ? navigator.getGamepads() : null;
+        } catch (e) {
+          licz.bledy++;
+          ostatniBlad = e.name + ': ' + e.message;
+        }
+
+        var html = '';
+        var ile = pady ? pady.length : 0;
+        for (var i = 0; i < Math.max(4, ile); i++) {
+          var p = pady && pady[i];
+          if (!p) { html += '<div class="pad wylaczony">Pad ' + (i + 1) + ': brak</div>'; continue; }
+          var wcisniete = [];
+          var b = p.buttons || [];
+          if (!kiedykolwiek[i]) kiedykolwiek[i] = {};
+          for (var k = 0; k < b.length; k++) {
+            var v = b[k] ? Math.max(b[k].value || 0, b[k].pressed ? 1 : 0) : 0;
+            if (v > 0.1) { wcisniete.push(k + (v < 0.99 ? '(' + v.toFixed(2) + ')' : '')); kiedykolwiek[i][k] = true; ostatniPad = performance.now(); }
+          }
+          var osie = p.axes || [];
+          var maks = 0;
+          for (var a = 0; a < osie.length; a++) maks = Math.max(maks, Math.abs(osie[a] || 0));
+          if (maks > 0.5) ostatniPad = performance.now();
+          maksOsi[i] = Math.max(maksOsi[i] || 0, maks);
+          html += '<div class="pad">Pad ' + (i + 1) + ': <b>' + (p.connected === false ? 'odłączony' : 'jest') + '</b>' +
+            ' · mapping=' + esc(p.mapping || '(brak)') + ' · przycisków=' + b.length + ' · osi=' + osie.length +
+            ' · timestamp=' + Math.round(p.timestamp || 0) +
+            '<br><span style="color:#9aa4c4">' + esc(p.id) + '</span>' +
+            '<br>teraz wciśnięte: <b>' + (wcisniete.join(', ') || '—') + '</b>' +
+            ' · osie: ' + osie.slice(0, 4).map(function (x) { return (x || 0).toFixed(2); }).join(' ') +
+            '<br>kiedykolwiek wciśnięte: <b>' + (Object.keys(kiedykolwiek[i]).join(', ') || '—') + '</b>' +
+            ' · największe wychylenie gałki: ' + (maksOsi[i] || 0).toFixed(2) + '</div>';
+        }
+
+        var teraz = performance.now();
+        if (teraz - ostatnieRysowanie < 100) return;
+        ostatnieRysowanie = teraz;
+
+        elPady.innerHTML = html;
+        elLog.innerHTML = log.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') || '<div>(nic jeszcze)</div>';
+
+        // Krótki werdykt dla gracza
+        if (ostatniPad > 0) {
+          elWynik.className = 'dobrze';
+          elWynik.textContent = '✔ Strona dostaje przyciski z pada. Pady powinny działać w grze.';
+        } else if (ostatniKlawiszPada > 0) {
+          elWynik.className = 'srednio';
+          elWynik.textContent = 'Pad wysyła do strony klawisze zamiast sygnału pada. Zrób zdjęcie.';
+        } else if (ostatniKursor > 0 && teraz - ostatniKursor < 4000) {
+          elWynik.className = 'zle';
+          elWynik.textContent = '✖ Pad steruje kursorem (tryb przeglądania). Przytrzymaj Menu przez 3 sekundy.';
+        } else {
+          elWynik.className = 'srednio';
+          elWynik.textContent = 'Brak sygnału z padów. Naciskaj przyciski na padzie.';
+        }
+
+        elInfo.innerHTML = [
+          'UA: ' + esc(navigator.userAgent),
+          'https: ' + window.isSecureContext + ' · getGamepads: ' + (typeof navigator.getGamepads) +
+            ' · gamepadInputEmulation: ' + ('gamepadInputEmulation' in navigator ? esc(navigator.gamepadInputEmulation) : '(brak)'),
+          'fokus: ' + document.hasFocus() + ' · widoczność: ' + document.visibilityState +
+            ' · pełny ekran: ' + !!document.fullscreenElement + ' · ekran: ' + innerWidth + '×' + innerHeight + ' @' + devicePixelRatio,
+          'klatki: ' + licz.klatki + ' · błędy getGamepads: ' + licz.bledy + (ostatniBlad ? ' (' + esc(ostatniBlad) + ')' : '') +
+            ' · zdarzenia gamepadconnected: ' + licz.podlaczenia + ' · klawisze: ' + licz.klawisze + ' · ruchy kursora: ' + licz.kursor,
+        ].map(function (t) { return '<div>' + t + '</div>'; }).join('');
+      }
+      requestAnimationFrame(petla);
+    })();
+  </script>
+</body>
+</html>

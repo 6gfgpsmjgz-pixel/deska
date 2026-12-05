@@ -108,6 +108,7 @@ export class Sterowanie {
     this.urzadzenia = new Map();
     this.wcisnieteKlawisze = new Set();
     this.surowePady = [];          // do ekranu testu
+    this.bladPadow = '';           // ostatni błąd przy czytaniu padów (do diagnostyki)
     this.sluchacze = { podlaczono: [], odlaczono: [] };
     this.obslugaPadow = typeof navigator.getGamepads === 'function';
 
@@ -180,9 +181,11 @@ export class Sterowanie {
     let pady;
     try {
       pady = navigator.getGamepads() || [];
+      this.bladPadow = '';
     } catch (e) {
-      // np. strona bez https: przeglądarka nie pozwala czytać padów
-      this.obslugaPadow = false;
+      // Np. Edge na Xboxie w trybie kursora albo strona bez https.
+      // Nie wyłączamy padów na stałe: w następnej klatce próbujemy znowu.
+      this.bladPadow = `${e.name}: ${e.message}`;
       return;
     }
     this.surowePady = pady;
@@ -190,7 +193,8 @@ export class Sterowanie {
     const widziane = new Set();
     for (let i = 0; i < pady.length; i++) {
       const pad = pady[i];
-      if (!pad || !pad.connected) continue;
+      // connected === false to pad odłączony; brak tego pola traktujemy jak podłączony
+      if (!pad || pad.connected === false || !pad.buttons) continue;
       const id = 'pad' + i;
       widziane.add(id);
 
@@ -209,7 +213,7 @@ export class Sterowanie {
         const przycisk = pad.buttons[b];
         u.przyciski[b] = przycisk ? Math.max(przycisk.value || 0, przycisk.pressed ? 1 : 0) : 0;
       }
-      const osie = pad.axes;
+      const osie = pad.axes || [];
       [u.lx, u.ly] = martwaStrefa(osie[0] || 0, osie[1] || 0);
       [u.rx, u.ry] = martwaStrefa(osie[2] || 0, osie[3] || 0);
       u._policzTrzymanie(dt);
