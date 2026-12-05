@@ -9,9 +9,9 @@
 //  auta, drzewa i kamienice z graffiti. Świat kończy się na ±175 m.
 
 import * as THREE from 'three';
-import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody, fale, ElementOkragly, polaczCzesci } from './teren.js';
+import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody, fale, ElementOkragly, ElementPumptrack, polaczCzesci } from './teren.js';
 import { zbudujMiasto, lawka, Sciany, PARK, GRANICA } from './miasto.js';
-import { losowe, teksturaBetonu, teksturaDrewna, teksturaChodnika, teksturaGraffiti, uvGraffiti, teksturaNieba } from './tekstury.js';
+import { losowe, teksturaBetonu, teksturaDrewna, teksturaChodnika, teksturaGraffiti, uvGraffiti, teksturaNieba, teksturaNapisu } from './tekstury.js';
 
 export const ROZMIAR_ARENY = GRANICA; // od środka do granicy świata (metry)
 const KOLOR_MGLY = '#b4d9f2';
@@ -103,6 +103,8 @@ function zbudujElementy(czesci) {
     // ===== Okrągłe przeszkody =====
     // Okrągła Misa (lewy tył): okrągły basen z wjazdem od strony środka parku
     new ElementOkragly({ x: -65, z: 75, profil: profilMisy(6, 3.5, 75, 2.2), kolor: '#9fb6c2', otwarcie: [Math.atan2(65, -75), 1.1], coping: true }),
+    // Pumptrack (lewy róg za Okrągłą Misą): pętla z garbami i bandami
+    new ElementPumptrack({ x: -96.5, z: 106 }),
     // Rondo: okrągły wał dookoła donicy z drzewem
     new ElementOkragly({ x: 35, z: 75, profil: [[3, 0], [5.2, 1.1], [6.8, 1.1], [9, 0]], kolor: '#c8b9a6' }),
     // Donice z drzewami (drzewa dodaje _dekoracje)
@@ -144,6 +146,7 @@ export class Swiat {
     const murale = new Sciany();
     this.miasto = zbudujMiasto(anizotropia, murale);
     this.elementy.push(...this.miasto.elementy);
+    this._tablica(czesci, -96.5, 89.5, Math.atan2(96.5, -89.5), 'PUMPTRACK', 480);
     this._siatkaKolizji();
 
     this._swiatla();
@@ -294,6 +297,26 @@ export class Swiat {
         vertexColors: true, flatShading: true, map: mapy[rodzaj] || null,
       })));
     }
+  }
+
+  // Tablica z napisem na dwóch słupkach (słupki mają fizykę), napis po obu stronach
+  _tablica(czesci, x, z, kat, tekst, szerTekstury) {
+    const szer = (szerTekstury / 80) * 1.0;
+    const s = Math.sin(kat);
+    const c = Math.cos(kat);
+    for (const k of [-1, 1]) {
+      const px = x + c * k * (szer / 2 - 0.3);
+      const pz = z - s * k * (szer / 2 - 0.3);
+      this.elementy.push(skrzynia({ x: px, z: pz, szer: 0.3, dlugosc: 0.3, wysokosc: 3.2, kolor: '#4a4f57', rodzaj: 'gladki' }));
+    }
+    const plyta = new THREE.BoxGeometry(szer + 0.3, 1.25, 0.16);
+    plyta.translate(0, 2.75, 0);
+    plyta.rotateY(kat);
+    plyta.translate(x, 0, z);
+    czesci.push({ geo: plyta, rodzaj: 'gladki', kolor: '#23272e' });
+    const napisy = new Sciany();
+    for (const k of [1, -1]) napisy.quad(x + s * 0.09 * k, 2.75, z + c * 0.09 * k, kat + (k < 0 ? PI : 0), szer, 1.0, [0, 0, 1, 1]);
+    this.scena.add(napisy.siatka(new THREE.MeshBasicMaterial({ map: teksturaNapisu(tekst, szerTekstury) })));
   }
 
   // Graffiti: kontenery, tyły ramp i ślepe ściany kamienic

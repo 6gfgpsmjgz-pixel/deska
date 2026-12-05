@@ -181,7 +181,7 @@ export function teksturaWitryn(a) {
 export const LICZBA_GRAFFITI = 8;
 export function teksturaGraffiti(a) {
   const [c, g] = plotno(1024, 1024);
-  const napisy = ['DESKA', 'BRACIA', 'OLLIE', 'SKATE', '360', 'OGRÓD', 'ROLL', 'FLIP'];
+  const napisy = ['DESKA', 'RAMPA', 'OLLIE', 'SKATE', '360', 'OGRÓD', 'ROLL', 'FLIP'];
   const palety = [
     ['#ff4f9a', '#ffd23f', '#2b1846'], ['#2ec4b6', '#ff9f1c', '#14213d'],
     ['#8ac926', '#ffca3a', '#1d3557'], ['#ff595e', '#7b5ea7', '#151515'],
@@ -289,18 +289,18 @@ export function teksturaNieba(kolorHoryzontu) {
 }
 
 // Tablica z nazwą parku nad bramą
-export function teksturaNapisu(tekst) {
-  const [c, g] = plotno(1024, 80);
+export function teksturaNapisu(tekst, szer = 1024) {
+  const [c, g] = plotno(szer, 80);
   g.fillStyle = '#23272e';
-  g.fillRect(0, 0, 1024, 80);
+  g.fillRect(0, 0, szer, 80);
   g.strokeStyle = '#f5c518';
   g.lineWidth = 5;
-  g.strokeRect(6, 6, 1012, 68);
+  g.strokeRect(6, 6, szer - 12, 68);
   g.font = '900 52px Impact, "Arial Black", sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = '#f5c518';
-  g.fillText(tekst, 512, 43);
+  g.fillText(tekst, szer / 2, 43);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;

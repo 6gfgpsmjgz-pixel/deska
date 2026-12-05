@@ -77,13 +77,13 @@ Gra_na_XBOX/
 
 | Przycisk | Na ziemi | W powietrzu | Na poręczy |
 |---|---|---|---|
-| Lewa gałka | skręt; góra = odpych, dół = hamowanie | obrót ciała (spin) | balans lewo/prawo |
+| Lewa gałka | skręt; góra = odpych (na zjazdach z garbów: pompowanie), dół = hamowanie | obrót ciała (spin) | balans lewo/prawo |
 | **A** | przytrzymaj = kucnięcie, puść = skok (ollie); dłużej trzymasz = wyżej | — | zeskok (ollie z poręczy) |
 | **X** + kierunek gałki | — | flip trick (8 kierunków + bez kierunku = 9 flipów) | — |
 | **B** + kierunek gałki | — | grab trick (9 grabów, trzymanie deski, punkty za czas) | — |
 | **Y** | manual (jazda na 2 kółkach, balans gałką góra/dół) | blisko poręczy/krawędzi = grind | zmiana rodzaju grinda |
 | LB / RB | — | szybki obrót w lewo / prawo | — |
-| RT | speed: szybsza jazda (do ~61 km/h), kosztuje pasek SPEED; udane combo go dopełnia | — | — |
+| RT | speed: szybsza jazda (do ~72 km/h), pełny pasek SPEED starcza na ~9 s; udane combo go dopełnia | — | — |
 | Menu (lub LB+RB) | pauza | pauza | pauza |
 
 Na laptopie (do testów): gracz 1 to WASD + J/K/L/I, gracz 2 to strzałki + 1/2/3/4 na numpadzie.
@@ -158,7 +158,7 @@ Każdy etap kończy się czymś, co można uruchomić i sprawdzić z padem.
 | **3** ✅ | Ollie, lot, lądowanie, wywrotki, prosty model skatera z animacjami (`src/skater.js`) | Skoki z ramp |
 | **4** ✅ | Flipy, graby, spiny, punkty, combo, HUD z nazwą triku (`src/triki.js`), do tego speed na RT z paskiem SPEED | Czy łatwo robić triki? |
 | 5 (na razie pominięty) | Grindy, manuale, pasek równowagi, pasek mocy | Długie combo |
-| **6** ✅ | Plansza 1 (Skatepark „Betonowy Ogród”, `src/world.js`): Skocznia przez przerwę, basen, schody, piramida, mini-halfpipe, Ściana (~4,5 m), Okrągła Misa, Rondo. Dookoła miasto (`src/miasto.js`): ulice, 4 ronda z pomnikami, auta, kamienice, graffiti (tekstury rysowane w kodzie: `src/tekstury.js`) | Jazda po całym parku i mieście |
+| **6** ✅ | Plansza 1 (Skatepark „Betonowy Ogród”, `src/world.js`): Skocznia przez przerwę, basen, schody, piramida, mini-halfpipe, Ściana (~4,5 m), Okrągła Misa, Rondo, Pumptrack (pętla z garbami i bandami) i Fale. Dookoła miasto (`src/miasto.js`): ulice, 4 ronda z pomnikami, auta, kamienice, graffiti (tekstury rysowane w kodzie: `src/tekstury.js`) | Jazda po całym parku i mieście |
 | 7 | Tryby: Pojedynek trików + Jazda wolna, ekran wyników | Pierwsza prawdziwa rozgrywka z bratem |
 | 8 | Plansza 2 (Port) + tryb Wyścig | Wyścig |
 | 9 | Tryb Terytorium, menu wyboru koloru i deski, dźwięki | Pełna gra |

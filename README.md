@@ -5,7 +5,7 @@ Microsoft Edge na Xbox One (dwa pady), a do testów także na laptopie.
 
 Obecny stan: **etap 6** (etap 5 na razie pominięty): skatepark „Betonowy Ogród” (250 × 250 m) z rampami i przeszkodami
 (kickery, funbox, piramida, halfpipe, mini-halfpipe, basen, schody, Skocznia przez przerwę,
-duży quarter pipe, najwyższa rampa Ściana, Okrągła Misa i Rondo). Park stoi w środku miasta
+duży quarter pipe, najwyższa rampa Ściana, Okrągła Misa, Rondo i Pumptrack). Park stoi w środku miasta
 (świat 350 × 350 m): przez cztery bramy wyjeżdża się na ulice z czterema rondami, autami, drzewami,
 spotami (schody, banki pod ścianę, murki) i kamienicami z graffiti. Skaterzy skaczą, robią triki w locie (flipy, graby, obroty),
 zbierają punkty w combo i mają speed (RT). Plan całej gry jest w pliku [PROJEKT_GRY.md](PROJEKT_GRY.md).

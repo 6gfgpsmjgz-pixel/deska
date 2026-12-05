@@ -183,6 +183,107 @@ export class ElementOkragly {
   }
 }
 
+// Pumptrack: zamknięta pętla (dwie proste z garbami i dwa zakręty z bandami).
+// Gałka do przodu na zjazdach z garbów = pompowanie (prędkość bez odpychania).
+// Wysokość liczona od najbliższego punktu na osi toru: wzdłuż (t) i w poprzek (u, + na zewnątrz).
+export class ElementPumptrack {
+  constructor({ x, z, dlugosc = 24, promien = 7.5, szer = 4.5, garby = 3, wysGarbu = 0.8, baza = 0.25, banda = 1.6, kolor = '#c2a880' }) {
+    Object.assign(this, { x, z, dlugosc, promien, szer, garby, wysGarbu, baza, banda, kolor });
+    this.typ = 'pumptrack';
+    this.rodzaj = 'beton';
+    const zas = promien + szer / 2 + 4;
+    this.obszar = [x - dlugosc / 2 - zas, x + dlugosc / 2 + zas, z - zas, z + zas];
+  }
+
+  // Wysokość na torze: na prostej garby, w zakręcie banda rosnąca ku zewnętrznej krawędzi
+  _naTorze(prosta, t, u) {
+    if (prosta) return this.baza + this.wysGarbu * 0.5 * (1 - Math.cos((2 * Math.PI * this.garby * t) / this.dlugosc));
+    const k = Math.min(1, Math.min(t, Math.PI - t) / (0.3 * Math.PI));
+    return this.baza + k * k * (3 - 2 * k) * this.banda * (u / this.szer + 0.5);
+  }
+
+  wysokosc(px, pz) {
+    const o = this.obszar;
+    if (px < o[0] || px > o[1] || pz < o[2] || pz > o[3]) return -Infinity;
+    const lx = px - this.x;
+    const lz = pz - this.z;
+    const L2 = this.dlugosc / 2;
+    let prosta = true;
+    let t;
+    let u;
+    if (Math.abs(lx) <= L2) {
+      t = lz >= 0 ? lx + L2 : L2 - lx;
+      u = Math.abs(lz) - this.promien;
+    } else {
+      prosta = false;
+      const dx = lx > 0 ? lx - L2 : -lx - L2;
+      t = Math.atan2(dx, lx > 0 ? lz : -lz);
+      u = Math.hypot(dx, lz) - this.promien;
+    }
+    const W2 = this.szer / 2;
+    if (Math.abs(u) <= W2) return this._naTorze(prosta, t, u);
+    const h = this._naTorze(prosta, t, Math.sign(u) * W2) - 0.55 * (Math.abs(u) - W2);
+    return h > 0 ? h : -Infinity;
+  }
+
+  // Siatka: pasek wzdłuż całej pętli, w poprzek tor i skarpy (brzegi chowają się pod ziemią)
+  czesci(wynik) {
+    const L = this.dlugosc;
+    const R = this.promien;
+    const L2 = L / 2;
+    const W2 = this.szer / 2;
+    const obwod = 2 * L + 2 * Math.PI * R;
+    const os = (s) => {
+      if (s < L) return [this.x - L2 + s, this.z + R, 0, 1];
+      s -= L;
+      if (s < Math.PI * R) return [this.x + L2 + R * Math.sin(s / R), this.z + R * Math.cos(s / R), Math.sin(s / R), Math.cos(s / R)];
+      s -= Math.PI * R;
+      if (s < L) return [this.x + L2 - s, this.z - R, 0, -1];
+      s -= L;
+      return [this.x - L2 - R * Math.sin(s / R), this.z - R * Math.cos(s / R), -Math.sin(s / R), -Math.cos(s / R)];
+    };
+    // W poprzek: tor i skarpy kończące się dokładnie tam, gdzie dotykają ziemi (gładki brzeg)
+    const ns = Math.ceil(obwod / 0.6);
+    const siatka = [];
+    for (let i = 0; i <= ns; i++) {
+      const s = (obwod * (i % ns)) / ns;
+      const [cx, cz, nx, nz] = os(s);
+      const wys = (u) => this.wysokosc(cx + nx * u, cz + nz * u);
+      const stopaW = wys(-W2) / 0.55;
+      const stopaZ = wys(W2) / 0.55;
+      const us = [-W2 - stopaW - 0.05, -W2 - stopaW / 2, -W2, -W2 / 2, 0, W2 / 2, W2, W2 + stopaZ / 2, W2 + stopaZ + 0.05];
+      siatka.push(us.map((u, j) => {
+        const h = j === 0 || j === us.length - 1 ? -0.03 : wys(u);
+        return [cx + nx * u, h, cz + nz * u, (obwod * i) / ns, u];
+      }));
+    }
+    const poz = [];
+    const uv = [];
+    const tr = (a, b, c) => {
+      // Trójkąt ma patrzeć w górę
+      if ((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) < 0) [b, c] = [c, b];
+      for (const v of [a, b, c]) {
+        poz.push(v[0], v[1], v[2]);
+        uv.push(v[3], v[4]);
+      }
+    };
+    for (let i = 0; i < ns; i++) {
+      for (let j = 0; j < siatka[i].length - 1; j++) {
+        const a = siatka[i][j];
+        const b = siatka[i + 1][j];
+        const c = siatka[i + 1][j + 1];
+        const d = siatka[i][j + 1];
+        tr(a, b, c);
+        tr(a, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(poz, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    wynik.push({ geo, rodzaj: this.rodzaj, kolor: this.kolor });
+  }
+}
+
 // Łączy bryły wielu elementów w jedną siatkę na rodzaj materiału
 // (kilka poleceń rysowania zamiast kilkuset: dużo szybciej na Xboxie).
 // czesc: { geo, rodzaj, kolor, dach? }: dach = inny kolor dla poziomych ścian na samej górze.

@@ -30,7 +30,7 @@ export const JAZDA = {
   maksPredkosc: 22,      // m/s: limit przy zjazdach z ramp
   maksWstecz: 3,         // m/s
   zwlokaWstecz: 0.5,     // s: tyle trzeba trzymać gałkę w dół na postoju, żeby jechać do tyłu
-  przyspieszenie: 9,     // m/s² przy gałce do końca
+  przyspieszenie: 11,    // m/s² przy gałce do końca
   hamowanie: 16,         // m/s²
   tarcie: 0.5,           // m/s² zwalnianie bez gazu
   opor: 0.003,           // opór powietrza (razy prędkość do kwadratu)
@@ -57,11 +57,13 @@ export const JAZDA = {
   katVert: 1.4,          // nachylenie (tangens ~55°), od którego wybicie z rampy leci pionowo
   cofniecieVert: 0.35,   // m/s: o tyle lot z quarter pipe'a jest cofany nad rampę
   zakretRampa: 1.5,      // jak mocno pochyłość w bok skręca deskę w dół
-  sprintPrzyspieszenie: 16, // m/s² ze speedem (RT)
-  maksSprint: 17,        // m/s (~61 km/h): do tej prędkości rozpędza speed
-  energiaZuzycie: 0.3,   // pasek SPEED na sekundę speedu (pełny wystarcza na ~3 s)
-  energiaOdnowa: 0.1,    // na sekundę bez speedu (od zera do pełna ~10 s)
-  energiaPoZmeczeniu: 0.3, // po opróżnieniu paska speed działa znowu od tylu
+  sprintPrzyspieszenie: 22, // m/s² ze speedem (RT)
+  maksSprint: 20,        // m/s (~72 km/h): do tej prędkości rozpędza speed
+  energiaZuzycie: 0.11,  // pasek SPEED na sekundę speedu (pełny wystarcza na ~9 s)
+  energiaOdnowa: 0.14,   // na sekundę bez speedu (od zera do pełna ~7 s)
+  energiaPoZmeczeniu: 0.25, // po opróżnieniu paska speed działa znowu od tylu
+  pompowanie: 7,         // m/s²: gałka do przodu na zjeździe (np. z garbu pumptracku) dodaje prędkości
+  maksPompowanie: 15,    // m/s: do tej prędkości działa pompowanie
   energiaZaCombo: 2000,  // combo za tyle punktów dopełnia cały pasek (najwyżej pół paska naraz)
 };
 
@@ -350,6 +352,11 @@ export class Gracz {
       // Odpychanie nogą: tylko na płaskim albo łagodnej pochyłości
       s = Math.min(J.maksPchanie, s + J.przyspieszenie * gaz * h);
       if (gaz > 0.2 && s < J.maksPchanie - 0.2 && !this.ladujeSkok) this.pcha = true;
+    }
+
+    // Pompowanie: gałka do przodu na zjeździe (z garbu, z bandy) dodaje prędkości
+    if (gaz > 0 && gh < -0.05 && s > 0 && s < J.maksPompowanie) {
+      s = Math.min(J.maksPompowanie, s + J.pompowanie * gaz * Math.min(1, -gh * 3) * h);
     }
 
     // Hamowanie i jazda do tyłu
