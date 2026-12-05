@@ -155,7 +155,7 @@ Każdy etap kończy się czymś, co można uruchomić i sprawdzić z padem.
 |---|---|---|
 | **1** ✅ | Szkielet strony, Three.js, **ekran testu padów** (pokazuje wciśnięte przyciski obu padów), podzielony ekran z dwoma kostkami jeżdżącymi po płaskim terenie, wrzucenie na GitHub Pages | **Od razu sprawdzić na Xboxie**, czy oba pady działają w Edge |
 | **2** ✅ | Fizyka jazdy: przyspieszanie, skręty, hamowanie, rampy (kickery, funbox, halfpipe, quarter pipe, bank), kamera za plecami. Liczby do strojenia: `JAZDA` w `src/player.js` | Czy jazda „czuje się” dobrze? |
-| 3 | Ollie, lot, lądowanie, wywrotki, prosty model skatera z animacjami | Skoki z ramp |
+| **3** ✅ | Ollie, lot, lądowanie, wywrotki, prosty model skatera z animacjami (`src/skater.js`) | Skoki z ramp |
 | 4 | Flipy, graby, spiny, punkty, combo, HUD z nazwą triku | Czy łatwo robić triki? |
 | 5 | Grindy, manuale, pasek równowagi, pasek mocy | Długie combo |
 | 6 | Plansza 1 (Skatepark) w pełnej wersji | Jazda po całym parku |

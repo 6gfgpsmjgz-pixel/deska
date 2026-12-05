@@ -75,11 +75,21 @@ export class Rozgrywka {
     this.gracze.forEach((g, i) => g.aktualizuj(dt, this.uczestnicy[i].urzadzenie, swiat));
     if (this.gracze.length === 2) Gracz.rozepchnij(this.gracze[0], this.gracze[1], swiat);
 
-    // Wibracje przy uderzeniach i twardych lądowaniach
+    // Wibracje i napisy: uderzenia, twarde lądowania, wywrotki
     this.gracze.forEach((g, i) => {
+      const pad = this.uczestnicy[i].urzadzenie;
       for (const z of g.zdarzenia) {
-        const sila = z.typ === 'uderzenie' ? 0.3 + z.sila * 0.6 : 0.2 + z.sila * 0.4;
-        this.app.sterowanie.wibruj(this.uczestnicy[i].urzadzenie, sila, z.typ === 'uderzenie' ? 160 : 110);
+        if (z.typ === 'wywrotka') {
+          this.app.sterowanie.wibruj(pad, 1, 380);
+          this.hud.napis(i, 'WYWROTKA!', 'zly');
+        } else if (z.typ === 'chwiejnie') {
+          this.app.sterowanie.wibruj(pad, 0.35, 140);
+          this.hud.napis(i, 'Chwiejnie…', 'sredni');
+        } else if (z.typ === 'uderzenie') {
+          this.app.sterowanie.wibruj(pad, 0.3 + z.sila * 0.6, 160);
+        } else {
+          this.app.sterowanie.wibruj(pad, 0.2 + z.sila * 0.4, 110);
+        }
       }
       g.zdarzenia.length = 0;
     });
