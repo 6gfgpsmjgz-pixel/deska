@@ -157,8 +157,8 @@ Każdy etap kończy się czymś, co można uruchomić i sprawdzić z padem.
 | **2** ✅ | Fizyka jazdy: przyspieszanie, skręty, hamowanie, rampy (kickery, funbox, halfpipe, quarter pipe, bank), kamera za plecami. Liczby do strojenia: `JAZDA` w `src/player.js` | Czy jazda „czuje się” dobrze? |
 | **3** ✅ | Ollie, lot, lądowanie, wywrotki, prosty model skatera z animacjami (`src/skater.js`) | Skoki z ramp |
 | **4** ✅ | Flipy, graby, spiny, punkty, combo, HUD z nazwą triku (`src/triki.js`), do tego speed na RT z paskiem SPEED | Czy łatwo robić triki? |
-| 5 | Grindy, manuale, pasek równowagi, pasek mocy | Długie combo |
-| 6 | Plansza 1 (Skatepark) w pełnej wersji | Jazda po całym parku |
+| 5 (na razie pominięty) | Grindy, manuale, pasek równowagi, pasek mocy | Długie combo |
+| **6** ✅ | Plansza 1 (Skatepark „Betonowy Ogród”, `src/world.js`): Skocznia przez przerwę, basen, schody, piramida, mini-halfpipe, Ściana (~4,5 m) | Jazda po całym parku |
 | 7 | Tryby: Pojedynek trików + Jazda wolna, ekran wyników | Pierwsza prawdziwa rozgrywka z bratem |
 | 8 | Plansza 2 (Port) + tryb Wyścig | Wyścig |
 | 9 | Tryb Terytorium, menu wyboru koloru i deski, dźwięki | Pełna gra |

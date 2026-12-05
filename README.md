@@ -3,8 +3,9 @@
 Gra o deskorolce dla dwóch graczy na podzielonym ekranie. Działa w przeglądarce
 Microsoft Edge na Xbox One (dwa pady), a do testów także na laptopie.
 
-Obecny stan: **etap 4**: skaterzy jeżdżą po placu z rampami (kickery, funbox, halfpipe,
-duży quarter pipe, bank), skaczą, robią triki w locie (flipy, graby, obroty),
+Obecny stan: **etap 6** (etap 5 na razie pominięty): skatepark „Betonowy Ogród” z rampami i przeszkodami
+(kickery, funbox, piramida, halfpipe, mini-halfpipe, basen, schody, Skocznia przez przerwę,
+duży quarter pipe i najwyższa rampa: Ściana), skaterzy skaczą, robią triki w locie (flipy, graby, obroty),
 zbierają punkty w combo i mają speed (RT). Plan całej gry jest w pliku [PROJEKT_GRY.md](PROJEKT_GRY.md).
 
 ## Sterowanie (etap 4)

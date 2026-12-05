@@ -137,3 +137,35 @@ export function skrzynia({ x, z, kat = 0, szer, dlugosc, wysokosc, kolor }) {
     profil: [[0, wysokosc], [dlugosc, wysokosc]],
   });
 }
+
+// Skocznia: długi najazd pod górę, podest i wybicie na końcu (skok przez przerwę na lądowanie)
+export function skocznia({ x, z, kat = 0, szer = 8, najazd = 10, wysokosc = 2.5, podest = 3, wybicie = 1.5, wysWybicia = 0.6, kolor = '#d8a45f' }) {
+  return new Element({
+    x, z, kat, szer, kolor, typ: 'skocznia',
+    profil: [[0, 0], [najazd, wysokosc], [najazd + podest, wysokosc], [najazd + podest + wybicie, wysokosc + wysWybicia]],
+  });
+}
+
+// Lądowanie: pionowa ściana od strony skoczni, krótki podest i długi zjazd
+export function ladowanie({ x, z, kat = 0, szer = 8, wysokosc = 2.3, podest = 1.5, zjazd = 10, kolor = '#d8a45f' }) {
+  return new Element({
+    x, z, kat, szer, kolor, typ: 'ladowanie',
+    profil: [[0, wysokosc], [podest, wysokosc], [podest + zjazd, 0]],
+  });
+}
+
+// Schody: najazd pod górę, podest i stopnie w dół (z ollie można je przeskoczyć)
+export function schody({ x, z, kat = 0, szer = 6, najazd = 6, wysokosc = 1.5, podest = 4, stopnie = 6, glebokoscStopnia = 0.6, kolor = '#b9b3a8' }) {
+  const profil = [[0, 0], [najazd, wysokosc], [najazd + podest, wysokosc]];
+  let d = najazd + podest;
+  const hs = wysokosc / stopnie;
+  for (let i = 1; i <= stopnie; i++) {
+    const h = Math.max(0, wysokosc - hs * i);
+    profil.push([d, h]);
+    if (i < stopnie) {
+      d += glebokoscStopnia;
+      profil.push([d, h]);
+    }
+  }
+  return new Element({ x, z, kat, szer, kolor, typ: 'schody', profil });
+}

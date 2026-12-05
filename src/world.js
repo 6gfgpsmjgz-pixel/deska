@@ -1,12 +1,13 @@
 // ============================================================
-//  ŚWIAT: plac testowy (etap 2: rampy)
+//  ŚWIAT: skatepark „Betonowy Ogród” (etap 6)
 // ============================================================
-//  Betonowy plac otoczony murkiem: funbox, halfpipe z dwóch
-//  quarter pipe'ów, duży quarter pipe, kickery, bank i kontenery.
-//  W etapie 6 zastąpi go prawdziwy skatepark.
+//  Betonowy plac otoczony murkiem. Środek: funbox, kickery i duży
+//  quarter pipe. Lewa strona: halfpipe i Skocznia przez przerwę.
+//  Prawa: bank, basen (bowl) i schody. Tył: piramida i Ściana,
+//  najwyższa rampa w parku (ok. 4,5 m, pionowe loty).
 
 import * as THREE from 'three';
-import { kicker, quarterPipe, funbox, bank, skrzynia } from './teren.js';
+import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody } from './teren.js';
 
 export const ROZMIAR_ARENY = 90; // odległość od środka do murku (metry)
 
@@ -33,6 +34,46 @@ function zbudujElementy() {
     skrzynia({ x: 40, z: -12, szer: 10, dlugosc: 1.2, wysokosc: 0.45, kat: PI / 2, kolor: '#8f949c' }), // niski murek
     skrzynia({ x: -15, z: -62, szer: 3, dlugosc: 3, wysokosc: 5, kolor: '#8e8e99' }),
     skrzynia({ x: 20, z: -62, szer: 3, dlugosc: 3, wysokosc: 5, kolor: '#8e8e99' }),
+
+    // ----- Skocznia (lewa strona): najazd, wybicie, 4 m przerwy i długi zjazd -----
+    // Ze zwykłym odpychaniem trzeba ollie na wybiciu, ze speedem (RT) przelatuje się z zapasem
+    skocznia({ x: -78, z: -20, szer: 8, najazd: 10, wysokosc: 1.8, podest: 3, wybicie: 1.5, wysWybicia: 0.6, kolor: '#e07a3f' }),
+    ladowanie({ x: -78, z: -1.5, szer: 8, wysokosc: 1.6, podest: 1.5, zjazd: 9, kolor: '#e07a3f' }),
+
+    // ----- Basen (prawy tył): cztery quarter pipe'y dookoła płaskiego dna 14 × 14 m -----
+    ...basen(62, 68, 14),
+
+    // ----- Schody (prawa strona): najazd na podest 1,5 m i 4 stopnie w dół (deska nad nimi przelatuje) -----
+    schody({ x: 56, z: -20, kat: PI / 2, szer: 6, stopnie: 4, glebokoscStopnia: 0.7 }),
+
+    // ----- Piramida (tył): dwa funboxy na krzyż -----
+    funbox({ x: 0, z: -57, szer: 6, najazd: 3, blat: 8, wysokosc: 1.2, kolor: '#e8b838' }),
+    funbox({ x: -7, z: -50, kat: PI / 2, szer: 6, najazd: 3, blat: 8, wysokosc: 1.2, kolor: '#e8b838' }),
+
+    // ----- Ściana: najwyższa rampa w parku, pod tylnym murkiem -----
+    quarterPipe({ x: 0, z: -79, kat: PI, szer: 36, promien: 5.5, maksKat: 80, kolor: '#5f8fd6' }),
+
+    // ----- Ławki do przeskakiwania (ollie) -----
+    skrzynia({ x: -25, z: -40, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
+    skrzynia({ x: 28, z: -55, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
+
+    // ----- Mini-halfpipe (prawa strona środka) i dodatkowe kickery -----
+    quarterPipe({ x: 24, z: 38, kat: -PI / 2, szer: 10, promien: 2.2, kolor: '#c86fb0' }),
+    quarterPipe({ x: 40, z: 38, kat: PI / 2, szer: 10, promien: 2.2, kolor: '#c86fb0' }),
+    kicker({ x: -45, z: -15, szer: 3, dlugosc: 2.6, wysokosc: 1.3, kolor: '#e07a3f' }),
+    kicker({ x: -20, z: -45, kat: PI / 2, szer: 3, dlugosc: 2.6, wysokosc: 1.3, kolor: '#e07a3f' }),
+  ];
+}
+
+// Basen (bowl): cztery quarter pipe'y skierowane do środka. W narożnikach zostaje wyjazd.
+function basen(cx, cz, bok) {
+  const p = bok / 2;
+  const qp = { szer: bok, promien: 2.6, maksKat: 75, podest: 2, kolor: '#4fb3c8' };
+  return [
+    quarterPipe({ ...qp, x: cx, z: cz + p, kat: 0 }),
+    quarterPipe({ ...qp, x: cx, z: cz - p, kat: PI }),
+    quarterPipe({ ...qp, x: cx + p, z: cz, kat: PI / 2 }),
+    quarterPipe({ ...qp, x: cx - p, z: cz, kat: -PI / 2 }),
   ];
 }
 
@@ -62,6 +103,7 @@ export class Swiat {
     this._ziemia(anizotropia);
     this._murek();
     this._elementy();
+    this._dekoracje();
     this._drzewa();
   }
 
@@ -195,6 +237,43 @@ export class Swiat {
   _elementy() {
     const materialy = new Map();
     for (const e of this.elementy) this.scena.add(e.zbudujSiatke(materialy));
+  }
+
+  // Kolorowe strefy na betonie pod przeszkodami i latarnie dookoła placu (bez fizyki)
+  _dekoracje() {
+    const strefy = [
+      [-78, -4, 12, 40, '#f2c9a8'],   // skocznia
+      [62, 68, 30, 30, '#bfe3ea'],    // basen
+      [0, -72, 44, 34, '#c9d8f0'],    // ściana i piramida
+      [32, 38, 22, 14, '#ecd0e4'],    // mini-halfpipe
+      [-54, 40, 24, 20, '#d9dde3'],   // halfpipe
+    ];
+    for (const [x, z, w, d, kolor] of strefy) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({
+        color: kolor, transparent: true, opacity: 0.55, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.005, z);
+      this.scena.add(m);
+    }
+
+    // Latarnie na murku co 30 m (dwa InstancedMesh = dwa polecenia rysowania)
+    const miejsca = [];
+    const g = ROZMIAR_ARENY + 0.5;
+    for (let t = -75; t <= 75; t += 30) miejsca.push([t, g], [t, -g], [g, t], [-g, t]);
+    const slupy = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.22, 9, 6),
+      new THREE.MeshLambertMaterial({ color: '#4a4f57' }), miejsca.length);
+    const lampy = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.35, 0.7),
+      new THREE.MeshBasicMaterial({ color: '#fff4c2' }), miejsca.length);
+    const m = new THREE.Matrix4();
+    miejsca.forEach(([x, z], i) => {
+      m.makeTranslation(x, 4.5, z);
+      slupy.setMatrixAt(i, m);
+      m.makeTranslation(x * 0.985, 9, z * 0.985);
+      lampy.setMatrixAt(i, m);
+    });
+    this.scena.add(slupy, lampy);
   }
 
   _drzewa() {
