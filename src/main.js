@@ -94,7 +94,7 @@ class Aplikacja {
       this.gpu = this._nazwaKartyGraficznej();
       this.swiat = new Swiat({ anizotropia: Math.min(4, this.renderer.capabilities.getMaxAnisotropy()) });
       this.ekran = new PodzielonyEkran(this.renderer);
-      this.kameraMenu = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 500);
+      this.kameraMenu = new THREE.PerspectiveCamera(55, 16 / 9, 0.5, 600);
     } catch (e) {
       console.error(e);
       this.renderer = null;
@@ -232,13 +232,13 @@ class Aplikacja {
       this.ekran.renderuj(this.swiat.scena);
       return;
     }
-    // W menu kamera powoli krąży nad placem
+    // W menu kamera powoli krąży nad parkiem
     const r = this.renderer;
     const rozmiar = r.getSize(this._rozmiar || (this._rozmiar = new THREE.Vector2()));
     r.setScissorTest(false);
     r.setViewport(0, 0, rozmiar.x, rozmiar.y);
     const kat = t * 0.06;
-    this.kameraMenu.position.set(Math.cos(kat) * 80, 30, Math.sin(kat) * 80);
+    this.kameraMenu.position.set(Math.cos(kat) * 115, 42, Math.sin(kat) * 115);
     this.kameraMenu.lookAt(0, 0, 0);
     r.render(this.swiat.scena, this.kameraMenu);
   }

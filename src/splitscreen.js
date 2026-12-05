@@ -35,7 +35,7 @@ export class PodzielonyEkran {
     // w pionie, inaczej obraz wyglądałby jak przez rybie oko
     this.fovBazowy = n === 1 ? 62 : 44;
     for (let i = 0; i < n; i++) {
-      const kamera = new THREE.PerspectiveCamera(this.fovBazowy, 1, 0.1, 400);
+      const kamera = new THREE.PerspectiveCamera(this.fovBazowy, 1, 0.2, 450);
       this.kamery.push(kamera);
       this.cele.push(new THREE.Vector3());
       this.katy.push(0);
@@ -99,7 +99,12 @@ export class PodzielonyEkran {
       cel.z += (patrzZ - cel.z) * b;
     }
 
-    // Kamera nie wchodzi pod rampy ani pod ziemię
+    // Kamera nie wchodzi do kamienic za granicą świata, pod rampy ani pod ziemię
+    if (swiat && swiat.granica) {
+      const g = swiat.granica;
+      kamera.position.x = Math.max(-g, Math.min(g, kamera.position.x));
+      kamera.position.z = Math.max(-g, Math.min(g, kamera.position.z));
+    }
     let teren = swiat ? swiat.wysokosc(kamera.position.x, kamera.position.z) : 0;
     if (teren >= 100) teren = 1.2;   // za murkiem placu
     kamera.position.y = Math.max(teren + 0.6, kamera.position.y);

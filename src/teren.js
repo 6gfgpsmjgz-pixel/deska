@@ -12,11 +12,15 @@
 
 import * as THREE from 'three';
 
+// Kolory drewnianych ramp (dostają teksturę desek zamiast betonu)
+const DREWNIANE = new Set(['#b98a5a', '#d8b46a', '#d8a45f']);
+
 export class Element {
   // x, z: początek profilu (środek jego dolnej krawędzi)
   // kat: kierunek, w którym profil "rośnie" (0 = oś +Z, jak kierunek gracza)
   // szer: szerokość w poprzek profilu, profil: [[głębokość, wysokość], ...]
-  constructor({ x, z, kat = 0, szer, profil, kolor = '#c4c7cd', typ = 'rampa', coping = null }) {
+  // rodzaj: 'beton' | 'drewno' | 'gladki' (bez tekstury); niewidoczny: sama fizyka
+  constructor({ x, z, kat = 0, szer, profil, kolor = '#c4c7cd', typ = 'rampa', coping = null, rodzaj = null, niewidoczny = false }) {
     this.x = x;
     this.z = z;
     this.kat = kat;
@@ -25,6 +29,8 @@ export class Element {
     this.kolor = kolor;
     this.typ = typ;
     this.coping = coping;              // [głębokość, wysokość] metalowej rury na krawędzi
+    this.rodzaj = rodzaj || (DREWNIANE.has(kolor) ? 'drewno' : 'beton');
+    this.niewidoczny = niewidoczny;
     this.sin = Math.sin(kat);
     this.cos = Math.cos(kat);
     this.glebokosc = profil[profil.length - 1][0];
@@ -44,50 +50,179 @@ export class Element {
     const lx = dx * this.cos - dz * this.sin;   // w poprzek
     const lz = dx * this.sin + dz * this.cos;   // w głąb profilu
     if (lx < -this.szer / 2 || lx > this.szer / 2 || lz < 0 || lz > this.glebokosc) return -Infinity;
-    const p = this.profil;
-    for (let i = 1; i < p.length; i++) {
-      if (lz <= p[i][0]) {
-        const [d0, h0] = p[i - 1];
-        const [d1, h1] = p[i];
-        const t = d1 > d0 ? (lz - d0) / (d1 - d0) : 1;
-        return h0 + (h1 - h0) * t;
-      }
-    }
-    return p[p.length - 1][1];
+    return wysokoscProfilu(this.profil, lz);
   }
 
-  // Siatka 3D: profil jako kształt 2D "wyciągnięty" na szerokość elementu
-  zbudujSiatke(materialy) {
+  // Bryły 3D w układzie świata (łączone potem w kilka dużych siatek): profil jako
+  // kształt 2D "wyciągnięty" na szerokość elementu, do tego rura coping
+  czesci(wynik) {
+    if (this.niewidoczny) return;
     const ksztalt = new THREE.Shape();
     ksztalt.moveTo(0, 0);
     for (const [d, h] of this.profil) ksztalt.lineTo(d, h);
     ksztalt.lineTo(this.glebokosc, 0);
     ksztalt.closePath();
-
     const geo = new THREE.ExtrudeGeometry(ksztalt, { depth: this.szer, bevelEnabled: false, curveSegments: 1 });
     // Kształt leży w płaszczyźnie (głębokość, wysokość), wyciągnięty wzdłuż Z.
     // Obracamy tak, żeby głębokość szła wzdłuż lokalnej osi Z, a szerokość wzdłuż X.
     geo.rotateY(-Math.PI / 2);
     geo.translate(this.szer / 2, 0, 0);
-
-    if (!materialy.has(this.kolor)) {
-      materialy.set(this.kolor, new THREE.MeshLambertMaterial({ color: this.kolor, flatShading: true }));
-    }
-    const grupa = new THREE.Group();
-    grupa.add(new THREE.Mesh(geo, materialy.get(this.kolor)));
-
+    wynik.push({ geo: this._naSwiat(geo), rodzaj: this.rodzaj, kolor: this.kolor });
     if (this.coping) {
-      if (!materialy.has('coping')) materialy.set('coping', new THREE.MeshLambertMaterial({ color: '#9aa3ad' }));
-      const rura = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, this.szer, 8), materialy.get('coping'));
-      rura.rotation.z = Math.PI / 2;
-      rura.position.set(0, this.coping[1], this.coping[0]);
-      grupa.add(rura);
+      const rura = new THREE.CylinderGeometry(0.09, 0.09, this.szer, 8);
+      rura.rotateZ(Math.PI / 2);
+      rura.translate(0, this.coping[1], this.coping[0]);
+      wynik.push({ geo: this._naSwiat(rura), rodzaj: 'gladki', kolor: '#9aa3ad' });
+    }
+  }
+
+  _naSwiat(geo) {
+    geo.rotateY(this.kat);
+    geo.translate(this.x, 0, this.z);
+    return geo;
+  }
+}
+
+function wysokoscProfilu(p, d) {
+  for (let i = 1; i < p.length; i++) {
+    if (d <= p[i][0]) {
+      const [d0, h0] = p[i - 1];
+      const [d1, h1] = p[i];
+      const t = d1 > d0 ? (d - d0) / (d1 - d0) : 1;
+      return h0 + (h1 - h0) * t;
+    }
+  }
+  return p[p.length - 1][1];
+}
+
+// Element okrągły ("toczony"): profil [[promień, wysokość], ...] liczony od środka.
+// Z niego są okrągła misa, wyspy rond i pączek. otwarcie: [kąt, szerokość] wycinka
+// bez elementu (wjazd do misy); kąty jak atan2(dx, dz), czyli 0 = oś +Z.
+export class ElementOkragly {
+  constructor({ x, z, profil, kolor = '#c4c7cd', rodzaj = 'beton', otwarcie = null, coping = false, segmenty = 48 }) {
+    this.x = x;
+    this.z = z;
+    this.profil = profil;
+    this.kolor = kolor;
+    this.rodzaj = rodzaj;
+    this.otwarcie = otwarcie;
+    this.coping = coping;
+    this.segmenty = segmenty;
+    this.typ = 'okragly';
+    this.rMin = profil[0][0];
+    this.rMax = profil[profil.length - 1][0];
+    const r = this.rMax + 0.5;
+    this.obszar = [x - r, x + r, z - r, z + r];
+  }
+
+  wysokosc(px, pz) {
+    const o = this.obszar;
+    if (px < o[0] || px > o[1] || pz < o[2] || pz > o[3]) return -Infinity;
+    const dx = px - this.x;
+    const dz = pz - this.z;
+    const r = Math.hypot(dx, dz);
+    if (r < this.rMin || r > this.rMax) return -Infinity;
+    if (this.otwarcie) {
+      let d = Math.atan2(dx, dz) - this.otwarcie[0];
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      if (Math.abs(d) < this.otwarcie[1] / 2) return -Infinity;
+    }
+    return wysokoscProfilu(this.profil, r);
+  }
+
+  czesci(wynik) {
+    const p = this.profil;
+    const fi0 = this.otwarcie ? this.otwarcie[0] + this.otwarcie[1] / 2 : 0;
+    const dlFi = this.otwarcie ? Math.PI * 2 - this.otwarcie[1] : Math.PI * 2;
+    // Punkty od zewnątrz do środka, żeby ściany patrzyły w górę i do środka.
+    // Na zewnątrz pionowa ściana do ziemi, w środku (gdy trzeba) też.
+    const punkty = [new THREE.Vector2(this.rMax, 0)];
+    for (let i = p.length - 1; i >= 0; i--) punkty.push(new THREE.Vector2(p[i][0], p[i][1]));
+    if (p[0][1] > 0.001 && this.rMin > 0) punkty.push(new THREE.Vector2(this.rMin, 0));
+    const geo = new THREE.LatheGeometry(punkty, this.segmenty, fi0, dlFi);
+    // UV w metrach: wzdłuż obwodu i wzdłuż profilu
+    const uv = geo.attributes.uv;
+    const rSr = (this.rMin + this.rMax) / 2;
+    const s = [0];
+    for (let j = 1; j < punkty.length; j++) s.push(s[j - 1] + punkty[j].distanceTo(punkty[j - 1]));
+    for (let i = 0; i <= this.segmenty; i++) {
+      for (let j = 0; j < punkty.length; j++) {
+        uv.setXY(i * punkty.length + j, (fi0 + (dlFi * i) / this.segmenty) * rSr, s[j]);
+      }
+    }
+    geo.translate(this.x, 0, this.z);
+    wynik.push({ geo, rodzaj: this.rodzaj, kolor: this.kolor });
+
+    // Ścianki na końcach łuku (przy wjeździe)
+    if (this.otwarcie) {
+      const sciana = (znak, obrot) => {
+        const k = new THREE.Shape();
+        k.moveTo(znak * this.rMin, 0);
+        for (const [r, h] of p) k.lineTo(znak * r, h);
+        k.lineTo(znak * this.rMax, 0);
+        k.closePath();
+        const g = new THREE.ShapeGeometry(k);
+        g.rotateY(obrot);
+        g.translate(this.x, 0, this.z);
+        wynik.push({ geo: g, rodzaj: this.rodzaj, kolor: this.kolor });
+      };
+      sciana(1, fi0 - Math.PI / 2);
+      sciana(-1, fi0 + dlFi + Math.PI / 2);
     }
 
-    grupa.position.set(this.x, 0, this.z);
-    grupa.rotation.y = this.kat;
-    return grupa;
+    // Metalowa rura na krawędzi (najwyższy punkt łuku)
+    if (this.coping) {
+      let [rK, hK] = p[0];
+      for (const [r, h] of p) if (h > hK + 0.01) [rK, hK] = [r, h];
+      const torus = new THREE.TorusGeometry(rK, 0.09, 6, this.segmenty, dlFi);
+      torus.rotateX(Math.PI / 2);
+      torus.rotateY(fi0 + dlFi - Math.PI / 2);
+      torus.translate(this.x, hK, this.z);
+      wynik.push({ geo: torus, rodzaj: 'gladki', kolor: '#9aa3ad' });
+    }
   }
+}
+
+// Łączy bryły wielu elementów w jedną siatkę na rodzaj materiału
+// (kilka poleceń rysowania zamiast kilkuset: dużo szybciej na Xboxie).
+// czesc: { geo, rodzaj, kolor, dach? }: dach = inny kolor dla poziomych ścian na samej górze.
+export function polaczCzesci(czesci) {
+  const grupy = new Map();
+  const kolor = new THREE.Color();
+  const dach = new THREE.Color();
+  for (const c of czesci) {
+    const geo = c.geo.index ? c.geo.toNonIndexed() : c.geo;
+    const poz = geo.attributes.position.array;
+    const uv = geo.attributes.uv ? geo.attributes.uv.array : null;
+    if (!grupy.has(c.rodzaj)) grupy.set(c.rodzaj, { poz: [], uv: [], kol: [] });
+    const gr = grupy.get(c.rodzaj);
+    kolor.set(c.kolor);
+    if (c.dach) dach.set(c.dach);
+    let maksY = -Infinity;
+    if (c.dach) for (let i = 1; i < poz.length; i += 3) maksY = Math.max(maksY, poz[i]);
+    for (let i = 0; i < poz.length; i += 9) {
+      const naDachu = c.dach && poz[i + 1] > maksY - 0.01 && poz[i + 4] > maksY - 0.01 && poz[i + 7] > maksY - 0.01;
+      const k = naDachu ? dach : kolor;
+      for (let v = 0; v < 9; v += 3) {
+        gr.poz.push(poz[i + v], poz[i + v + 1], poz[i + v + 2]);
+        gr.kol.push(k.r, k.g, k.b);
+      }
+    }
+    if (uv) for (let i = 0; i < uv.length; i++) gr.uv.push(uv[i]);
+    else for (let i = 0; i < (poz.length / 3) * 2; i++) gr.uv.push(0);
+    geo.dispose();
+    if (geo !== c.geo) c.geo.dispose();
+  }
+  const wynik = new Map();
+  for (const [rodzaj, gr] of grupy) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(gr.poz, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(gr.uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(gr.kol, 3));
+    geo.computeBoundingSphere();
+    wynik.set(rodzaj, geo);
+  }
+  return wynik;
 }
 
 // ---------- Gotowe klocki ----------
@@ -128,12 +263,12 @@ export function bank({ x, z, kat = 0, szer = 30, dlugosc = 5, wysokosc = 1.8, po
 }
 
 // Skrzynia: stała wysokość (kontener, filar, murek)
-export function skrzynia({ x, z, kat = 0, szer, dlugosc, wysokosc, kolor }) {
+export function skrzynia({ x, z, kat = 0, szer, dlugosc, wysokosc, kolor, rodzaj = null, niewidoczny = false }) {
   // Profil liczony od tylnej krawędzi, więc przesuwamy początek o połowę długości
   const x0 = x - Math.sin(kat) * dlugosc / 2;
   const z0 = z - Math.cos(kat) * dlugosc / 2;
   return new Element({
-    x: x0, z: z0, kat, szer, kolor, typ: 'skrzynia',
+    x: x0, z: z0, kat, szer, kolor, typ: 'skrzynia', rodzaj, niewidoczny,
     profil: [[0, wysokosc], [dlugosc, wysokosc]],
   });
 }

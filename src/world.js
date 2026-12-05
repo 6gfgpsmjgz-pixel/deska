@@ -1,25 +1,40 @@
 // ============================================================
-//  ŚWIAT: skatepark „Betonowy Ogród” (etap 6)
+//  ŚWIAT: skatepark „Betonowy Ogród” w środku miasta
 // ============================================================
-//  Betonowy plac otoczony murkiem. Środek: funbox, kickery i duży
-//  quarter pipe. Lewa strona: halfpipe i Skocznia przez przerwę.
-//  Prawa: bank, basen (bowl) i schody. Tył: piramida i Ściana,
-//  najwyższa rampa w parku (ok. 4,5 m, pionowe loty).
+//  Park 250 × 250 m otoczony niskim murkiem z czterema bramami.
+//  Środek: funbox, kickery i duży quarter pipe. Lewa strona: halfpipe,
+//  Skocznia przez przerwę i Okrągła Misa. Prawa: bank, basen, schody
+//  i Rondo (okrągły wał). Tył: piramida i Ściana (ok. 4,5 m).
+//  Za murkiem miasto (src/miasto.js): obwodnica z czterema rondami,
+//  auta, drzewa i kamienice z graffiti. Świat kończy się na ±175 m.
 
 import * as THREE from 'three';
-import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody, fale } from './teren.js';
+import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody, fale, ElementOkragly, polaczCzesci } from './teren.js';
+import { zbudujMiasto, lawka, Sciany, PARK, GRANICA } from './miasto.js';
+import { losowe, teksturaBetonu, teksturaDrewna, teksturaChodnika, teksturaGraffiti, uvGraffiti, teksturaNieba } from './tekstury.js';
 
-export const ROZMIAR_ARENY = 125; // odległość od środka do murku (metry)
+export const ROZMIAR_ARENY = GRANICA; // od środka do granicy świata (metry)
+const KOLOR_MGLY = '#b4d9f2';
 
 const PI = Math.PI;
 
 // Donice z drzewami: przeszkody, a przy okazji park wygląda bardziej naturalnie
 const DONICE = [[-20, 20], [25, 58], [-25, 62], [46, -4], [-55, -19], [-100, 0], [100, 40],
-  [60, 98], [-60, 100], [100, -100], [-100, -100], [0, -105], [-90, 75], [90, -45]];
+  [60, 98], [-60, 100], [100, -100], [-100, -100], [0, -105], [-90, 75], [90, -45], [35, 75]];
+
+// Profil okrągłej misy: płaskie dno do promienia "dno", łuk i podest
+function profilMisy(dno, promien, maksKat, podest) {
+  const p = [[dno, 0]];
+  const a = (maksKat * PI) / 180;
+  for (let i = 1; i <= 12; i++) p.push([dno + promien * Math.sin((a * i) / 12), promien * (1 - Math.cos((a * i) / 12))]);
+  const [r, h] = p[p.length - 1];
+  p.push([r + podest, h]);
+  return p;
+}
 
 // Układ placu. Okolica startu (x od -30 do 30, z od -30 do 0) zostaje płaska.
-function zbudujElementy() {
-  return [
+function zbudujElementy(czesci) {
+  const lista = [
     // Funbox na środku: najazd od strony startu, blat, zjazd
     funbox({ x: 0, z: 22, szer: 8, najazd: 3, blat: 8, wysokosc: 1 }),
     // Kickery po bokach
@@ -57,9 +72,6 @@ function zbudujElementy() {
     // ----- Ściana: najwyższa rampa w parku, pod tylnym murkiem -----
     quarterPipe({ x: 0, z: -79, kat: PI, szer: 36, promien: 5.5, maksKat: 80, kolor: '#8fa0b3' }),
 
-    // ----- Ławki do przeskakiwania (ollie) -----
-    skrzynia({ x: -25, z: -40, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
-    skrzynia({ x: 28, z: -55, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
 
     // ----- Mini-halfpipe (prawa strona środka) i dodatkowe kickery -----
     quarterPipe({ x: 24, z: 38, kat: -PI / 2, szer: 10, promien: 2.2, kolor: '#a9a3b6' }),
@@ -83,17 +95,28 @@ function zbudujElementy() {
     ...basen(-40, -108, 18, { promien: 3.5, maksKat: 80 }),
     quarterPipe({ x: 30, z: -115, kat: 0, szer: 16, promien: 3, maksKat: 70, podest: 0.3 }),
     quarterPipe({ x: 30, z: -108.76, kat: PI, szer: 16, promien: 3, maksKat: 70, podest: 0.3 }),
-    skrzynia({ x: 60, z: -100, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
-    skrzynia({ x: 70, z: -106, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
-    skrzynia({ x: 80, z: -100, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
     // Zachód: Wulkan (duża piramida), długi quarter pipe z kickerem przed nim
     funbox({ x: -108, z: 31, szer: 6, najazd: 6, blat: 6, wysokosc: 1.8, kolor: '#c9b48a' }),
     funbox({ x: -117, z: 40, kat: PI / 2, szer: 6, najazd: 6, blat: 6, wysokosc: 1.8, kolor: '#c9b48a' }),
     quarterPipe({ x: -112, z: -40, kat: -PI / 2, szer: 40, promien: 3.5, maksKat: 78 }),
     kicker({ x: -100, z: -40, kat: -PI / 2, szer: 3, kolor: '#b98a5a' }),
+    // ===== Okrągłe przeszkody =====
+    // Okrągła Misa (lewy tył): okrągły basen z wjazdem od strony środka parku
+    new ElementOkragly({ x: -65, z: 75, profil: profilMisy(6, 3.5, 75, 2.2), kolor: '#9fb6c2', otwarcie: [Math.atan2(65, -75), 1.1], coping: true }),
+    // Rondo: okrągły wał dookoła donicy z drzewem
+    new ElementOkragly({ x: 35, z: 75, profil: [[3, 0], [5.2, 1.1], [6.8, 1.1], [9, 0]], kolor: '#c8b9a6' }),
     // Donice z drzewami (drzewa dodaje _dekoracje)
     ...DONICE.map(([x, z]) => skrzynia({ x, z, szer: 3, dlugosc: 3, wysokosc: 0.6, kolor: '#9a9a94' })),
   ];
+  // Ławki do przeskakiwania (ollie)
+  for (const [x, z] of [[-25, -40], [28, -55], [60, -100], [70, -106], [80, -100]]) lawka(czesci, lista, x, z, 0);
+  // Ziemia w donicach
+  for (const [x, z] of DONICE) {
+    const g = new THREE.BoxGeometry(2.5, 0.04, 2.5);
+    g.translate(x, 0.61, z);
+    czesci.push({ geo: g, rodzaj: 'gladki', kolor: '#5b4636' });
+  }
+  return lista;
 }
 
 // Basen (bowl): cztery quarter pipe'y skierowane do środka. W narożnikach zostaje wyjazd.
@@ -108,45 +131,59 @@ function basen(cx, cz, bok, opcje = {}) {
   ];
 }
 
-// Prosty generator liczb losowych z ziarnem: świat zawsze wygląda tak samo
-function losowe(ziarno) {
-  let a = ziarno >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export class Swiat {
   constructor({ anizotropia = 1 } = {}) {
     this.scena = new THREE.Scene();
-    const niebo = new THREE.Color('#8fd3ff');
-    this.scena.background = niebo;
-    this.scena.fog = new THREE.Fog(niebo, 110, 340);
+    this.scena.background = new THREE.Color(KOLOR_MGLY);
+    this.scena.fog = new THREE.Fog(KOLOR_MGLY, 160, 430);
+    this.granica = GRANICA + 0.8;   // kamera nie wychodzi dalej (tam stoją kamienice)
 
     // Rampy i przeszkody (z nich liczona jest wysokość terenu)
-    this.elementy = zbudujElementy();
+    const czesci = [];
+    this.elementy = zbudujElementy(czesci);
+    const murale = new Sciany();
+    this.miasto = zbudujMiasto(anizotropia, murale);
+    this.elementy.push(...this.miasto.elementy);
+    this._siatkaKolizji();
 
     this._swiatla();
+    this._niebo();
     this._ziemia(anizotropia);
-    this._murek();
-    this._elementy();
+    this._elementy(anizotropia, czesci.concat(this.miasto.czesci));
+    for (const m of this.miasto.siatki) this.scena.add(m);
+    this._murale(murale, anizotropia);
     this._dekoracje();
     this._drzewa();
+  }
+
+  // Elementy wrzucone do kratek 25 × 25 m: fizyka pyta tylko te z kratki gracza
+  _siatkaKolizji() {
+    const K = 25;
+    const POL = GRANICA + 5;
+    const n = Math.ceil((2 * POL) / K);
+    const listy = Array.from({ length: n * n }, () => []);
+    const kratka = (v) => Math.max(0, Math.min(n - 1, Math.floor((v + POL) / K)));
+    for (const e of this.elementy) {
+      const [x0, x1, z0, z1] = e.obszar;
+      for (let j = kratka(z0); j <= kratka(z1); j++) {
+        for (let i = kratka(x0); i <= kratka(x1); i++) listy[j * n + i].push(e);
+      }
+    }
+    this._kratki = { K, POL, n, listy };
   }
 
   // ---------- Teren dla fizyki ----------
 
   // Wysokość powierzchni w punkcie (x, z). Za murkiem: "ściana" bardzo wysoko.
   wysokosc(x, z) {
-    const g = ROZMIAR_ARENY - 0.6;
+    const g = GRANICA - 0.6;
     if (x > g || x < -g || z > g || z < -g) return 100;
+    const k = this._kratki;
+    const lista = k.listy[Math.floor((z + k.POL) / k.K) * k.n + Math.floor((x + k.POL) / k.K)];
+    if (!lista) return 0;
     let h = 0;
-    for (const e of this.elementy) {
-      const v = e.wysokosc(x, z);
+    for (let i = 0; i < lista.length; i++) {
+      const v = lista[i].wysokosc(x, z);
       if (v > h) h = v;
     }
     return h;
@@ -198,7 +235,7 @@ export class Swiat {
     const tekstura = new THREE.CanvasTexture(c);
     tekstura.colorSpace = THREE.SRGBColorSpace;
     tekstura.wrapS = tekstura.wrapT = THREE.RepeatWrapping;
-    const bok = ROZMIAR_ARENY * 2;
+    const bok = PARK * 2;
     tekstura.repeat.set(bok / 4, bok / 4); // jedna płyta = 4 m
     tekstura.anisotropy = anizotropia;
 
@@ -209,24 +246,24 @@ export class Swiat {
     beton.rotation.x = -Math.PI / 2;
     this.scena.add(beton);
 
-    // Trawa dookoła placu, z dziurą na plac: nie leży pod betonem,
-    // więc w oddali nie migocze (beton i trawa "walczyłyby" o te same piksele).
-    // Krawędź dziury chowa się pod murkiem.
-    const zew = 450;
-    const wew = ROZMIAR_ARENY + 0.5;
-    const ksztalt = new THREE.Shape([
-      new THREE.Vector2(-zew, -zew), new THREE.Vector2(zew, -zew),
-      new THREE.Vector2(zew, zew), new THREE.Vector2(-zew, zew),
-    ]);
-    ksztalt.holes.push(new THREE.Path([
-      new THREE.Vector2(-wew, -wew), new THREE.Vector2(-wew, wew),
-      new THREE.Vector2(wew, wew), new THREE.Vector2(wew, -wew),
-    ]));
-    const trawa = new THREE.Mesh(
-      new THREE.ShapeGeometry(ksztalt),
-      new THREE.MeshLambertMaterial({ color: '#6fae4a' }),
-    );
-    trawa.rotation.x = -Math.PI / 2;
+    // Chodnik miasta (pierścień od murku parku do kamienic) i trawa dalej.
+    // Kształty mają dziury, więc nic nie leży na sobie i w oddali nie migocze.
+    const pierscien = (zew, wew) => {
+      const k = new THREE.Shape([
+        new THREE.Vector2(-zew, -zew), new THREE.Vector2(zew, -zew),
+        new THREE.Vector2(zew, zew), new THREE.Vector2(-zew, zew),
+      ]);
+      k.holes.push(new THREE.Path([
+        new THREE.Vector2(-wew, -wew), new THREE.Vector2(-wew, wew),
+        new THREE.Vector2(wew, wew), new THREE.Vector2(wew, -wew),
+      ]));
+      const g = new THREE.ShapeGeometry(k);
+      g.rotateX(-Math.PI / 2);
+      return g;
+    };
+    this.scena.add(new THREE.Mesh(pierscien(GRANICA + 4, PARK),
+      new THREE.MeshLambertMaterial({ map: teksturaChodnika(anizotropia) })));
+    const trawa = new THREE.Mesh(pierscien(900, GRANICA + 4.5), new THREE.MeshLambertMaterial({ color: '#6fae4a' }));
     trawa.position.y = -0.02;
     this.scena.add(trawa);
 
@@ -248,26 +285,49 @@ export class Swiat {
     this.scena.add(linia);
   }
 
-  _murek() {
-    const material = new THREE.MeshLambertMaterial({ color: '#d7d2c8' });
-    const dl = ROZMIAR_ARENY * 2 + 2;
-    const wys = 1.2;
-    const ustawienia = [
-      [0, ROZMIAR_ARENY + 0.5, dl, 1],
-      [0, -ROZMIAR_ARENY - 0.5, dl, 1],
-      [ROZMIAR_ARENY + 0.5, 0, 1, dl],
-      [-ROZMIAR_ARENY - 0.5, 0, 1, dl],
-    ];
-    for (const [x, z, sx, sz] of ustawienia) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, wys, sz), material);
-      m.position.set(x, wys / 2, z);
-      this.scena.add(m);
+  // Wszystkie rampy, murki, auta i domy złączone w 3 siatki (beton, drewno, gładkie)
+  _elementy(anizotropia, czesci) {
+    for (const e of this.elementy) e.czesci(czesci);
+    const mapy = { beton: teksturaBetonu(anizotropia), drewno: teksturaDrewna(anizotropia) };
+    for (const [rodzaj, geo] of polaczCzesci(czesci)) {
+      this.scena.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+        vertexColors: true, flatShading: true, map: mapy[rodzaj] || null,
+      })));
     }
   }
 
-  _elementy() {
-    const materialy = new Map();
-    for (const e of this.elementy) this.scena.add(e.zbudujSiatke(materialy));
+  // Graffiti: kontenery, tyły ramp i ślepe ściany kamienic
+  _murale(murale, anizotropia) {
+    const m = (x, y, z, kat, szer, nr) => murale.quad(x, y, z, kat, szer, szer / 2, uvGraffiti(nr));
+    m(-47.56, 1.5, -45, -PI / 2, 5.6, 0);
+    m(-42.44, 1.5, -45, PI / 2, 5.6, 1);
+    m(47.44, 1.5, -40, -PI / 2, 5.6, 2);
+    m(52.56, 1.5, -40, PI / 2, 5.6, 3);
+    m(-8, 2.3, -86.98, PI, 8, 4);
+    m(8, 2.3, -86.98, PI, 8, 5);
+    m(-9, 1.4, 76.56, 0, 5, 6);
+    m(9, 1.4, 76.56, 0, 5, 7);
+    m(-36.55, 1.8, 108, -PI / 2, 6, 3);
+    m(-7.45, 1.8, 108, PI / 2, 6, 1);
+    this.scena.add(murale.siatka(new THREE.MeshLambertMaterial({
+      map: teksturaGraffiti(anizotropia), alphaTest: 0.5,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    })));
+  }
+
+  // Niebo: kopuła z gradientem i chmurami, zawsze wokół kamery (jak nieskończenie daleko)
+  _niebo() {
+    const kopula = new THREE.Mesh(
+      new THREE.SphereGeometry(300, 32, 12, 0, PI * 2, 0, PI / 2 + 0.15),
+      new THREE.MeshBasicMaterial({ map: teksturaNieba(KOLOR_MGLY), side: THREE.BackSide, fog: false, depthWrite: false }),
+    );
+    kopula.renderOrder = -1;
+    kopula.frustumCulled = false;
+    kopula.onBeforeRender = (r, s, kamera) => {
+      kopula.position.copy(kamera.position);
+      kopula.updateMatrixWorld();
+    };
+    this.scena.add(kopula);
   }
 
   // Kolorowe strefy na betonie pod przeszkodami i latarnie dookoła placu (bez fizyki)
@@ -278,9 +338,11 @@ export class Swiat {
       [0, -72, 44, 34, '#c9d8f0'],    // ściana i piramida
       [32, 38, 22, 14, '#ecd0e4'],    // mini-halfpipe
       [-54, 40, 24, 20, '#d9dde3'],   // halfpipe
+      [-65, 75, 12, 0, '#bfe3ea'],    // dno Okrągłej Misy (koło)
+      [35, 75, 6, 0, '#e6d3b8'],      // środek Ronda (koło)
     ];
     for (const [x, z, w, d, kolor] of strefy) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({
+      const m = new THREE.Mesh(d ? new THREE.PlaneGeometry(w, d) : new THREE.CircleGeometry(w / 2, 32), new THREE.MeshLambertMaterial({
         color: kolor, transparent: true, opacity: 0.35, depthWrite: false,
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
       }));
@@ -289,33 +351,38 @@ export class Swiat {
       this.scena.add(m);
     }
 
-    // Latarnie na murku co 30 m (dwa InstancedMesh = dwa polecenia rysowania)
+    // Latarnie na murku parku co 30 m i nad ulicami (dwa InstancedMesh = dwa polecenia rysowania)
     const miejsca = [];
-    const g = ROZMIAR_ARENY + 0.5;
-    for (let t = -ROZMIAR_ARENY + 20; t <= ROZMIAR_ARENY - 20; t += 30) miejsca.push([t, g], [t, -g], [g, t], [-g, t]);
+    const g = PARK + 0.5;
+    for (let t = -PARK + 20; t <= PARK - 20; t += 30) miejsca.push([t, g], [t, -g], [g, t], [-g, t]);
+    for (let i = 0; i < miejsca.length; i++) miejsca[i].push(miejsca[i][0] * 0.985, miejsca[i][1] * 0.985);
+    miejsca.push(...this.miasto.lampy);
     const slupy = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.22, 9, 6),
       new THREE.MeshLambertMaterial({ color: '#4a4f57' }), miejsca.length);
     const lampy = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.35, 0.7),
       new THREE.MeshBasicMaterial({ color: '#fff4c2' }), miejsca.length);
     const m = new THREE.Matrix4();
-    miejsca.forEach(([x, z], i) => {
+    miejsca.forEach(([x, z, hx, hz], i) => {
       m.makeTranslation(x, 4.5, z);
       slupy.setMatrixAt(i, m);
-      m.makeTranslation(x * 0.985, 9, z * 0.985);
+      m.makeTranslation(hx, 9, hz);
       lampy.setMatrixAt(i, m);
     });
     this.scena.add(slupy, lampy);
 
-    // Drzewa w donicach
+    // Drzewa w donicach i na chodnikach miasta: [x, z, skala, wysokość podstawy]
+    const drzewa = [...DONICE.map(([x, z]) => [x, z, 1, 0.6]), ...this.miasto.drzewa.map(([x, z, s]) => [x, z, s, 0])];
     const pien = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.22, 2.2, 6),
-      new THREE.MeshLambertMaterial({ color: '#7a5230' }), DONICE.length);
+      new THREE.MeshLambertMaterial({ color: '#7a5230' }), drzewa.length);
     const korona = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.5, 1),
-      new THREE.MeshLambertMaterial({ color: '#4f8a3c', flatShading: true }), DONICE.length);
-    DONICE.forEach(([x, z], i) => {
-      m.makeTranslation(x, 1.7, z);
+      new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), drzewa.length);
+    const zielenie = ['#4f8a3c', '#5e9a43', '#3f7a35', '#6aa84f'].map((k) => new THREE.Color(k));
+    drzewa.forEach(([x, z, s, y0], i) => {
+      m.makeScale(s, s, s).setPosition(x, y0 + 1.1 * s, z);
       pien.setMatrixAt(i, m);
-      m.makeScale(1, 1.15, 1).setPosition(x, 3.6, z);
+      m.makeScale(s, 1.15 * s, s).setPosition(x, y0 + 3 * s, z);
       korona.setMatrixAt(i, m);
+      korona.setColorAt(i, zielenie[i % zielenie.length]);
     });
     this.scena.add(pien, korona);
   }
@@ -340,11 +407,11 @@ export class Swiat {
     const skala = new THREE.Vector3();
     for (let i = 0; i < ile; i++) {
       const kat = (i / ile) * Math.PI * 2 + los() * 0.08;
-      const r = ROZMIAR_ARENY * 1.45 + los() * 50;
+      const r = 235 + los() * 90;   // za kamienicami
       // Plac jest kwadratowy, więc drzewa stawiamy na "kwadratowym" pierścieniu
       const kx = Math.cos(kat);
       const kz = Math.sin(kat);
-      const k = r / Math.max(Math.abs(kx), Math.abs(kz)) * 0.8;
+      const k = r / Math.max(Math.abs(kx), Math.abs(kz));
       const s = 0.8 + los() * 0.7;
       skala.set(s, s, s);
       poz.set(kx * k, 1.5 * s, kz * k);
