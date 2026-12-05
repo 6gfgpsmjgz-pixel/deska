@@ -43,7 +43,7 @@ export const JAZDA = {
   katChwiejny: 0.52,     // rad (~30°): od tego kąta lądowanie jest chwiejne
   katWywrotki: 1.13,     // rad (~65°): od tego kąta lądowanie kończy się wywrotką
   uderzenieWywrotka: 8,  // m/s: uderzenie w ścianę szybciej = wywrotka
-  ladowanieWywrotka: 16, // m/s: uderzenie o ziemię szybciej (upadek z ~6 m) = wywrotka
+  ladowanieWywrotka: 20, // m/s: uderzenie o ziemię szybciej (upadek z ~9 m) = wywrotka; skok ze speedem z kickera (~6 m) jest jeszcze OK
   czasWywrotki: 1.5,     // s leżenia i wstawania
   obrotSzybki: 9,        // rad/s: obrót o 180° po naciśnięciu LB/RB (~0,35 s)
   flipGotowy: 0.85,      // flip skończony w tylu procentach przy lądowaniu = liczy się bez kary
