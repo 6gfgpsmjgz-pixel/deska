@@ -22,7 +22,8 @@ import * as THREE from 'three';
 import { P } from './input.js';
 import { pobierzTeksturaCienia } from './world.js';
 import { ModelSkatera } from './skater.js';
-import { FLIPY, GRABY, GRAB_NA_SEKUNDE, GRAB_MAKS_CZAS, Combo, kierunek, zaliczonyObrot } from './triki.js';
+import { FLIPY, GRABY, GRAB_NA_SEKUNDE, GRAB_MAKS_CZAS, GRINDY, GRIND_MAKS_CZAS, Combo, kierunek, zaliczonyObrot } from './triki.js';
+import { zlapPorecz } from './poreczy.js';
 
 // Wszystkie liczby jazdy w jednym miejscu: łatwo stroić po testach z padem
 export const JAZDA = {
@@ -64,6 +65,7 @@ export const JAZDA = {
   energiaPoZmeczeniu: 0.25, // po opróżnieniu paska speed działa znowu od tylu
   pompowanie: 7,         // m/s²: gałka do przodu na zjeździe (np. z garbu pumptracku) dodaje prędkości
   maksPompowanie: 15,    // m/s: do tej prędkości działa pompowanie
+  tarcieGrinda: 0.8,     // m/s²: zwalnianie na barierce
   energiaZaCombo: 2000,  // combo za tyle punktów dopełnia cały pasek (najwyżej pół paska naraz)
 };
 
@@ -73,6 +75,8 @@ const PI = Math.PI;
 const _wektor = new THREE.Vector3();
 const _grad = [0, 0];
 const _gradTyl = [0, 0];
+const _gGr = [0, 0];
+const _pkt = [0, 0, 0];
 const _n = new THREE.Vector3();
 const _f = new THREE.Vector3();
 const _x = new THREE.Vector3();
@@ -124,6 +128,10 @@ export class Gracz {
     this.idLotu = 0;
     this.combo = new Combo();
     this.punkty = 0;
+    // Grind: { porecz, s, kier, v, czas, def, wpis } albo null
+    this.grind = null;
+    this.poGrindzie = 0;       // s, przez które nie łapie znowu barierki
+    this.magnes = false;       // Y trzymane: łatwiej trafić na barierkę
     // Speed (RT)
     this.energia = 1;          // pasek SPEED (0..1)
     this.zmeczony = false;     // pasek opróżniony: speed nie działa, aż trochę się odnowi
@@ -159,6 +167,7 @@ export class Gracz {
     this.tempoObrotu = 0;
     this.flip = null;
     this.grab = null;
+    this.grind = null;
     this.obrotZadany = 0;
     this.zatrzaskGalki = false;
     this.combo.wyczysc();
@@ -180,6 +189,8 @@ export class Gracz {
     this.chlodzenieUderzenia = Math.max(0, this.chlodzenieUderzenia - dt);
     this.czasOdOllie += dt;
     this.czasOdLadowania += dt;
+    this.poGrindzie = Math.max(0, this.poGrindzie - dt);
+    this.magnes = !!(wejscie && this.wywrotka <= 0 && wejscie.wcisniety(P.Y));
 
     if (this.wywrotka > 0) {
       // Leży: sterowanie nie działa
@@ -204,7 +215,9 @@ export class Gracz {
           this.ladujeSkok = false;
           const sila = Math.min(1, this.trzymanieA / J.czasLadowaniaSkoku);
           const skok = J.skokMin + (J.skokMaks - J.skokMin) * sila;
-          if (this.naZiemi) {
+          if (this.grind) {
+            this._zeskok(skok);
+          } else if (this.naZiemi) {
             this._ollie(swiat, skok);
           } else if (!this.zOllie && this.czasWPowietrzu < J.spoznionyOllie) {
             // Puszczone tuż za krawędzią rampy: dobicie wybicia
@@ -216,7 +229,7 @@ export class Gracz {
       }
 
       // Triki w locie
-      if (!this.naZiemi) {
+      if (!this.naZiemi && !this.grind) {
         const wolne = !this.flip && !this.grab;
         if (wolne && wejscie.wlasnieWcisniety(P.X)) this._zacznijFlip(kierunek(wejscie));
         else if (wolne && wejscie.wlasnieWcisniety(P.B)) this._zacznijGrab(kierunek(wejscie));
@@ -250,7 +263,8 @@ export class Gracz {
     const kroki = Math.max(1, Math.ceil(dt / KROK - 1e-6));
     const h = dt / kroki;
     for (let i = 0; i < kroki; i++) {
-      if (this.naZiemi) this._krokZiemia(h, lx, gaz, hamulec, swiat);
+      if (this.grind) this._krokGrind(h);
+      else if (this.naZiemi) this._krokZiemia(h, lx, gaz, hamulec, swiat);
       else this._krokPowietrze(h, lx, swiat);
     }
 
@@ -276,6 +290,7 @@ export class Gracz {
     this.obrotZadany = 0;
     this.flip = null;
     this.grab = null;
+    this.grind = null;
     // Combo przepada
     const c = this.combo.aktywne ? this.combo.policz() : null;
     this.combo.wyczysc();
@@ -579,9 +594,74 @@ export class Gracz {
       if (predkoscPrzed > J.uderzenieWywrotka) this._wywroc('sciana');
     }
 
+    // Barierka albo krawędź murku pod deską: grind
+    if (v.y <= 0 && this.wywrotka <= 0 && this.poGrindzie <= 0 && swiat.poreczy && !this.grab &&
+        (!this.flip || this.flip.czas >= this.flip.def.czas * J.flipGotowy)) {
+      const z = zlapPorecz(swiat.poreczy, p.y, nx, ny, nz, v.x, v.z, this.kat, this.magnes);
+      if (z) {
+        this._zacznijGrind(z);
+        return;
+      }
+    }
+
     p.set(nx, ny, nz);
     this.predkosc = Math.hypot(v.x, v.z);
     if (ny <= hn) this._ladowanie(hn, swiat);
+  }
+
+  // ---------- Grind (jazda po barierce) ----------
+  _zacznijGrind({ porecz, s, kier }) {
+    const o = porecz.odcinek(s);
+    const wzdluz = (this.v.x * o.dx + this.v.z * o.dz) * kier;
+    const def = porecz.rodzaj === 'krawedz' ? GRINDY.krawedz : porecz.nachylona ? GRINDY.porecz : GRINDY.rura;
+    this.flip = null;
+    this.obrotZadany = 0;
+    this.obrotPozostaly = 0;
+    this.tempoObrotu = 0;
+    this.zatrzaskGalki = false;
+    this.grind = { porecz, s, kier, v: Math.max(2.5, wzdluz), czas: 0, def, wpis: this.combo.dodaj(def.nazwa, def.punkty, this.idLotu) };
+    this.zdarzenia.push({ typ: 'ladowanie', sila: 0.3 });
+    this._krokGrind(0);
+  }
+
+  _krokGrind(h) {
+    const J = JAZDA;
+    const g = this.grind;
+    const r = g.porecz;
+    // Na barierce w dół przyspiesza, pod górę zwalnia, do tego tarcie
+    const nach = r.odcinek(g.s).nach * g.kier;
+    g.v -= (J.grawitacjaRampa * nach / Math.sqrt(1 + nach * nach) + J.tarcieGrinda) * h;
+    g.czas += h;
+    g.wpis.punkty = Math.round(g.def.punkty + g.def.naSekunde * Math.min(GRIND_MAKS_CZAS, g.czas));
+    g.s += g.v * g.kier * h;
+    const koniec = g.s < 0 || g.s > r.dlugosc;
+    const o = r.punkt(Math.max(0, Math.min(r.dlugosc, g.s)), _pkt);
+    const dx = o.dx * g.kier;
+    const dz = o.dz * g.kier;
+    this.pozycja.set(_pkt[0], _pkt[1] + 0.02, _pkt[2]);
+    this.kat = Math.atan2(dx, dz);
+    this.v.set(dx * g.v, o.nach * g.kier * g.v, dz * g.v);
+    this.predkosc = g.v;
+    if (koniec || g.v < 0.8) this._zakonczGrind();
+  }
+
+  // Koniec barierki (albo za wolno): dalej lot, nowy skok w combo
+  _zakonczGrind() {
+    if (!this.grind) return;
+    this.grind = null;
+    this.poGrindzie = 0.3;
+    this.pozycja.y += 0.03;
+    _gGr[0] = 0;
+    _gGr[1] = 0;
+    this._wybicie(_gGr);
+  }
+
+  // A na barierce: zeskok (ollie z barierki)
+  _zeskok(skok) {
+    this.v.y = Math.max(0, this.v.y) + skok * 0.8;
+    this._zakonczGrind();
+    this.zOllie = true;
+    this.czasOdOllie = 0;
   }
 
   // Lądowanie: prędkość lotu "rzutowana" na powierzchnię (łagodne lądowanie na rampie nic nie traci).
@@ -779,7 +859,13 @@ export class Gracz {
 
     // Ustawienie powierzchni pod graczem (dla cienia i deski na ziemi)
     this._ustawienieNaPowierzchni(g, this.kat, _qPow);
-    if (this.naZiemi) {
+    if (this.grind) {
+      // Deska wzdłuż barierki, pochylona jak ona
+      const n2 = this.grind.porecz.odcinek(this.grind.s).nach * this.grind.kier;
+      _gGr[0] = Math.sin(this.kat) * n2;
+      _gGr[1] = Math.cos(this.kat) * n2;
+      this._ustawienieNaPowierzchni(_gGr, this.kat, _qCel);
+    } else if (this.naZiemi) {
       _qCel.copy(_qPow);
     } else {
       _qCel.setFromAxisAngle(GORA, this.kat);
@@ -788,14 +874,14 @@ export class Gracz {
     if (natychmiast) {
       this.obrot.quaternion.copy(_qCel);
     } else {
-      this.obrot.quaternion.slerp(_qCel, Math.min(1, dt * (this.naZiemi ? 18 : 10)));
+      this.obrot.quaternion.slerp(_qCel, Math.min(1, dt * (this.naZiemi || this.grind ? 18 : 10)));
     }
 
     // Animacja skatera
     this.skater.aktualizuj(natychmiast ? 1 : dt, {
-      naZiemi: this.naZiemi,
+      naZiemi: this.naZiemi || !!this.grind,
       predkosc: this.predkosc,
-      ladowanie: this.ladujeSkok ? Math.min(1, this.trzymanieA / JAZDA.czasLadowaniaSkoku) : 0,
+      ladowanie: this.grind ? 0.55 : this.ladujeSkok ? Math.min(1, this.trzymanieA / JAZDA.czasLadowaniaSkoku) : 0,
       pcha: this.pcha && this.naZiemi,
       sprint: this.sprint,
       hamuje: this.hamuje,

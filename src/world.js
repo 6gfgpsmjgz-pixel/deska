@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody, fale, ElementOkragly, ElementPumptrack, polaczCzesci } from './teren.js';
 import { zbudujMiasto, lawka, Sciany, PARK, GRANICA } from './miasto.js';
+import { Porecz, krawedzieSkrzyn } from './poreczy.js';
 import { losowe, teksturaBetonu, teksturaDrewna, teksturaChodnika, teksturaGraffiti, uvGraffiti, teksturaNieba, teksturaNapisu } from './tekstury.js';
 
 export const ROZMIAR_ARENY = GRANICA; // od środka do granicy świata (metry)
@@ -133,6 +134,18 @@ function basen(cx, cz, bok, opcje = {}) {
   ];
 }
 
+// Barierki w parku: [kolor, punkty [x, y górnej krawędzi, z]]
+const ZOLTA = '#f2b705';
+const STAL = '#b9c0c8';
+const BARIERKI = [
+  [ZOLTA, [[-12, 0.55, -2], [-12, 0.55, 12]]],
+  [ZOLTA, [[12, 0.8, -2], [12, 0.8, 12]]],
+  [ZOLTA, [[-30, 0.7, 58], [-30, 0.7, 73]]],
+  [ZOLTA, [[3.4, 0.4, 22], [3.4, 1.4, 25], [3.4, 1.4, 33], [3.4, 0.4, 36]]],
+  [STAL, [[62, 2.4, -16.6], [66, 2.4, -16.6], [68.8, 0.9, -16.6]]],
+  [STAL, [[20, 3.15, 108.4], [25, 3.15, 108.4], [29.8, 0.9, 108.4]]],
+];
+
 export class Swiat {
   constructor({ anizotropia = 1 } = {}) {
     this.scena = new THREE.Scene();
@@ -147,7 +160,16 @@ export class Swiat {
     this.miasto = zbudujMiasto(anizotropia, murale);
     this.elementy.push(...this.miasto.elementy);
     this._tablica(czesci, -96.5, 89.5, Math.atan2(96.5, -89.5), 'PUMPTRACK', 480);
+    for (const t of this.miasto.tablice) this._tablica(czesci, ...t);
     this._siatkaKolizji();
+
+    // Barierki do grindowania: widoczne rury i niewidzialne krawędzie ławek, murków i ledge'y
+    this.poreczy = [
+      ...BARIERKI.map(([kolor, punkty]) => new Porecz(punkty, { kolor })),
+      ...this.miasto.poreczy,
+      ...krawedzieSkrzyn(this.elementy),
+    ];
+    for (const r of this.poreczy) r.czesci(czesci, (x, z) => this.wysokosc(x, z));
 
     this._swiatla();
     this._niebo();

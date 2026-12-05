@@ -8,7 +8,8 @@
 //  niewidzialny element fizyki (auta, drzewa, latarnie).
 
 import * as THREE from 'three';
-import { Element, ElementOkragly, skrzynia, bank, schody, funbox } from './teren.js';
+import { Element, ElementOkragly, skrzynia, bank, schody, funbox, quarterPipe } from './teren.js';
+import { Porecz } from './poreczy.js';
 import { losowe, teksturaAsfaltu, teksturaOkien, teksturaWitryn, teksturaNapisu, uvGraffiti } from './tekstury.js';
 
 export const PARK = 125;      // od środka do murku parku
@@ -22,7 +23,7 @@ const KOLORY_AUT = ['#d94b4b', '#3d7dd8', '#f2c14e', '#f4f4f4', '#2e2e2e', '#5aa
 const KOLORY_DOMOW = ['#e8d8c3', '#c9d6df', '#f0c9a4', '#d9c5e0', '#bfd8c2', '#e6e1d8', '#f2e2a0', '#d4a78c', '#b9c4d0', '#e9b8a8'];
 
 // Miejsca na zewnętrznym chodniku zajęte przez spoty (zakresy wzdłuż strony)
-const ZAJETE = [[[-64, -40]], [[42, 78]], [[-47, 47]], [[42, 78], [-60, -40]]];
+const ZAJETE = [[[-64, -40]], [[-78, 92]], [[-47, 47]], [[42, 78], [-60, -40]]];
 
 // Strona miasta k = 0..3 (północ, wschód, południe, zachód).
 // t: odległość wzdłuż strony, d: odległość od środka świata.
@@ -159,6 +160,67 @@ export function lawka(czesci, elementy, x, z, kat = 0) {
   dodaj(czesci, pudlo(4, 0.08, 0.8, 0, 0.46, 0), x, z, kat, '#b07a45', 'drewno');
 }
 
+// Wygląd megarampy: drewniany pokład na profilu elementu, pod nim stalowe słupy,
+// belki i zastrzały, a na dole pełna drewniana podstawa do 1 m. Fizyka to sam element.
+function rusztowanie(czesci, e) {
+  const { profil, szer } = e;
+  const GRUBOSC = 0.35;
+  const DOL = 1;
+  const STAL = '#6b7480';
+  const naSwiat = (g) => g.rotateY(e.kat).translate(e.x, 0, e.z);
+  const wyciagnij = (pkt, kolor) => {
+    const k = new THREE.Shape();
+    k.moveTo(pkt[0][0], pkt[0][1]);
+    for (let i = 1; i < pkt.length; i++) {
+      const [a, b] = pkt[i - 1];
+      if (Math.abs(pkt[i][0] - a) + Math.abs(pkt[i][1] - b) > 1e-6) k.lineTo(pkt[i][0], pkt[i][1]);
+    }
+    const g = new THREE.ExtrudeGeometry(k, { depth: szer, bevelEnabled: false, curveSegments: 1 });
+    g.rotateY(-PI / 2).translate(szer / 2, 0, 0);
+    czesci.push({ geo: naSwiat(g), rodzaj: 'drewno', kolor });
+  };
+  const koniec = profil[profil.length - 1][0];
+  // Pokład i podstawa
+  wyciagnij([...profil, ...profil.slice().reverse().map(([d, h]) => [d, Math.max(0, h - GRUBOSC)])], '#b98a5a');
+  wyciagnij([[0, 0], ...profil.map(([d, h]) => [d, Math.min(h, DOL)]), [koniec, 0]], '#8a6440');
+  // Rusztowanie
+  const belka = (sx, sy, sz, px, py, pz, pochyl = 0) => {
+    const g = new THREE.BoxGeometry(sx, sy, sz);
+    if (pochyl) g.rotateX(pochyl);
+    czesci.push({ geo: naSwiat(g.translate(px, py, pz)), rodzaj: 'gladki', kolor: STAL });
+  };
+  const wys = (d) => e.wysokosc(e.x + d * e.sin, e.z + d * e.cos) - GRUBOSC;
+  const BOKI = [-szer / 2 + 0.15, szer / 2 - 0.15];
+  const n = Math.round(koniec / 3);
+  let poprz = null;
+  for (let i = 0; i <= n; i++) {
+    const d = 0.3 + ((koniec - 0.6) * i) / n;
+    const H = wys(d);
+    if (H < DOL + 0.4) { poprz = null; continue; }
+    for (const X of [...BOKI, 0]) belka(0.22, H - DOL, 0.22, X, (H + DOL) / 2, d);
+    for (let y = DOL + 3; y < H - 0.4; y += 3.5) belka(szer - 0.3, 0.16, 0.16, 0, y, d);
+    if (poprz) {
+      const L = d - poprz[0];
+      const Hm = Math.min(H, poprz[1]);
+      for (const X of BOKI) {
+        for (let y = DOL + 3; y < Hm - 0.4; y += 3.5) belka(0.14, 0.16, L, X, y, d - L / 2);
+        for (let y = DOL; y + 2.5 < Hm; y += 3.5) belka(0.1, 0.1, Math.hypot(L, 3), X, y + 1.5, d - L / 2, -Math.atan2(3, L));
+      }
+    }
+    poprz = [d, H];
+  }
+  // Barierki ochronne po bokach podestu na górze
+  const gora = Math.max(...profil.map(([, h]) => h));
+  const podest = profil.filter(([, h]) => h > gora - 0.01).map(([d]) => d);
+  if (gora > 6 && podest.length > 1) {
+    const [a, b] = [podest[0], podest[podest.length - 1]];
+    for (const X of BOKI) {
+      belka(0.08, 0.08, b - a, X, gora + 1, (a + b) / 2);
+      for (let d = a; d <= b + 0.01; d += (b - a) / 3) belka(0.07, 1, 0.07, X, gora + 0.5, d);
+    }
+  }
+}
+
 function kosz(czesci, elementy, x, z) {
   const g = new THREE.CylinderGeometry(0.32, 0.27, 0.95, 10);
   g.translate(0, 0.475, 0);
@@ -252,6 +314,8 @@ export function zbudujMiasto(anizotropia, murale) {
   const czesci = [];
   const drzewa = [];      // [x, z, skala]
   const lampy = [];       // [x, z, x głowy, z głowy]
+  const poreczy = [];     // barierki do grindowania
+  const tablice = [];     // [x, z, kąt, napis, szerokość tekstury]
   const jezdnia = new Plaskie();
   const pasy = new Plaskie();
   const okna = new Sciany();
@@ -349,8 +413,8 @@ export function zbudujMiasto(anizotropia, murale) {
     const [x, z] = P(0, -60, 166);
     elementy.push(schody({ x, z, kat: W(0), szer: 10, najazd: 7, wysokosc: 1.6, podest: 6, stopnie: 4, glebokoscStopnia: 0.7 }));
   }
-  // Wschód i zachód: bank pod ścianę kamienicy
-  for (const k of [1, 3]) {
+  // Zachód: bank pod ścianę kamienicy
+  for (const k of [3]) {
     const [x, z] = P(k, 60, 168);
     elementy.push(bank({ x, z, kat: strona(k).th, szer: 30, dlugosc: 4.5, wysokosc: 2.2, podest: 1.5 }));
   }
@@ -364,6 +428,29 @@ export function zbudujMiasto(anizotropia, murale) {
     const [x, z] = P(3, -55, 166);
     elementy.push(funbox({ x, z, kat: W(3), szer: 6, najazd: 2.5, blat: 4, wysokosc: 0.8, kolor: '#c9b48a' }));
   }
+  // Wschód: MEGA RAMPA wzdłuż chodnika. Długi podjazd na wieżę 14 m, zjazd, wybicie
+  // nad 10-metrową przerwą, długie lądowanie i wysoki quarter pipe na końcu.
+  {
+    const D = ULICA + 15;
+    const mega = (t, profil, typ, nogi) => {
+      const [x, z] = P(1, t, D);
+      const e = new Element({ x, z, kat: W(1), szer: 10, profil, kolor: '#b98a5a', typ, niewidoczny: nogi });
+      elementy.push(e);
+      if (nogi) rusztowanie(czesci, e);
+    };
+    mega(-70, [[0, 0], [56, 14], [62, 14], [64, 13.5], [67, 11.8], [72, 8.2], [77, 4.6], [81, 2], [84, 0.6], [86.5, 0]], 'mega', true);
+    mega(22, [[0, 0], [2, 0.4], [4, 1.4], [5.5, 2.6]], 'kicker', false);
+    mega(37.5, [[0, 4], [1.5, 4], [29.5, 0]], 'ladowanie', true);
+    const [qx, qz] = P(1, 79, D);
+    elementy.push(quarterPipe({ x: qx, z: qz, kat: W(1), szer: 10, promien: 7, maksKat: 80, podest: 3, kolor: '#b98a5a' }));
+    tablice.push([...P(1, -74, ULICA + PAS + 1.4), strona(1).th + PI, 'MEGA RAMPA', 560]);
+  }
+
+  // Barierki do grindowania: przy schodach, na chodniku i przy krawężnikach
+  const barierka = (k, pkt, kolor) => poreczy.push(new Porecz(pkt.map(([t, y, d]) => [...P(k, t, d), y]).map(([x, z, y]) => [x, y, z]), { kolor }));
+  barierka(0, [[-53, 2.5, ULICA + 21.4], [-47, 2.5, ULICA + 21.4], [-44.2, 0.9, ULICA + 21.4]], '#b9c0c8');
+  barierka(2, [[-18, 0.6, ULICA + 12], [-32, 0.6, ULICA + 12]], '#f2b705');
+  for (let k = 0; k < 4; k++) barierka(k, [[30, 0.75, ULICA - 7.4], [70, 0.75, ULICA - 7.4]], '#d64545');
 
   kamienice(czesci, okna, witryny, murale, los);
 
@@ -375,5 +462,5 @@ export function zbudujMiasto(anizotropia, murale) {
     witryny.siatka(new THREE.MeshLambertMaterial({ map: teksturaWitryn(anizotropia), alphaTest: 0.5, ...offset(-1, -2) })),
     napisy.siatka(new THREE.MeshBasicMaterial({ map: teksturaNapisu('SKATEPARK  BETONOWY OGRÓD') })),
   ];
-  return { elementy, czesci, drzewa, lampy, siatki };
+  return { elementy, czesci, drzewa, lampy, siatki, poreczy, tablice };
 }

@@ -46,7 +46,15 @@ export const GRABY = [
 export const GRAB_NA_SEKUNDE = 250;   // punkty za każdą sekundę trzymania grabu
 export const GRAB_MAKS_CZAS = 3;      // dłużej już nie przybywa
 
-export const PUNKTY_OBROTU = 100;     // sam obrót bez triku: "Obrót 180" itd.
+export const PUNKTY_OBROTU = 100;
+
+// Grindy (jazda po barierce albo krawędzi murku): punkty bazowe + za każdą sekundę
+export const GRINDY = {
+  rura: { nazwa: 'Szlif', punkty: 150, naSekunde: 200 },
+  porecz: { nazwa: 'Poręcz', punkty: 250, naSekunde: 250 },
+  krawedz: { nazwa: 'Ślizg', punkty: 120, naSekunde: 180 },
+};
+export const GRIND_MAKS_CZAS = 4;      // dłużej już nie przybywa     // sam obrót bez triku: "Obrót 180" itd.
 
 // Kierunek z gałki albo krzyżaka (krzyżak ma pierwszeństwo)
 export function kierunek(wejscie) {

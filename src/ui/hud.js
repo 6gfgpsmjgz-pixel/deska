@@ -103,7 +103,7 @@ export class Hud {
     this.pomoc.innerHTML =
       'Trzymaj i puść <span class="btn-a">A</span>: skok · w locie: <span class="btn-x">X</span> + kierunek = flip, ' +
       '<span class="btn-b">B</span> + kierunek = grab, <b>LB/RB</b> = obrót<br>' +
-      '<b>RT</b>: speed (pasek SPEED) · Puść <span class="btn-b">B</span> i skończ flipa przed lądowaniem · Menu: pauza';
+      '<b>RT</b>: speed · Wyląduj na barierce = grind (<span class="btn-y">Y</span> pomaga trafić) · Menu: pauza';
     this.el.appendChild(this.pomoc);
     this.czasPomocy = CZAS_POMOCY;
 
