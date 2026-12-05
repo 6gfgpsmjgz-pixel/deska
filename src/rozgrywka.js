@@ -81,10 +81,14 @@ export class Rozgrywka {
       for (const z of g.zdarzenia) {
         if (z.typ === 'wywrotka') {
           this.app.sterowanie.wibruj(pad, 1, 380);
-          this.hud.napis(i, 'WYWROTKA!', 'zly');
+          this.hud.wywrotka(i, z.powod);
+          if (z.stracone > 0) this.hud.comboStracone(i, z.tekst);
         } else if (z.typ === 'chwiejnie') {
           this.app.sterowanie.wibruj(pad, 0.35, 140);
           this.hud.napis(i, 'Chwiejnie…', 'sredni');
+        } else if (z.typ === 'combo') {
+          this.hud.wynikCombo(i, z.ocena, z.punkty, z.tekst);
+          if (z.ocena === 'czysto') this.app.sterowanie.wibruj(pad, 0.25, 90);
         } else if (z.typ === 'uderzenie') {
           this.app.sterowanie.wibruj(pad, 0.3 + z.sila * 0.6, 160);
         } else {

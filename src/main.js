@@ -195,6 +195,7 @@ class Aplikacja {
     let dt = (czas - this.ostatniCzas) / 1000;
     this.ostatniCzas = czas;
     if (!(dt > 0)) dt = 0;
+    const dtPrawdziwy = dt;   // do licznika FPS (pokazuje też spadki poniżej 20 klatek)
     dt = Math.min(dt, 0.05); // po zacięciu nie "teleportujemy" graczy
 
     this.sterowanie.aktualizuj(dt);
@@ -208,7 +209,7 @@ class Aplikacja {
     this._podpowiedzXbox();
 
     this._renderuj(czas / 1000);
-    this._policzFps(dt);
+    this._policzFps(Math.min(dtPrawdziwy, 1));
   }
 
   // Pokazuje podpowiedź, gdy pad działa jak kursor (Edge na Xboxie w trybie przeglądania)

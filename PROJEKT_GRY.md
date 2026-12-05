@@ -79,11 +79,11 @@ Gra_na_XBOX/
 |---|---|---|---|
 | Lewa gałka | skręt; góra = odpych, dół = hamowanie | obrót ciała (spin) | balans lewo/prawo |
 | **A** | przytrzymaj = kucnięcie, puść = skok (ollie); dłużej trzymasz = wyżej | — | zeskok (ollie z poręczy) |
-| **X** + kierunek gałki | — | flip trick (4 różne + bez kierunku) | — |
-| **B** + kierunek gałki | — | grab trick (trzymanie deski, punkty za czas) | — |
+| **X** + kierunek gałki | — | flip trick (8 kierunków + bez kierunku = 9 flipów) | — |
+| **B** + kierunek gałki | — | grab trick (9 grabów, trzymanie deski, punkty za czas) | — |
 | **Y** | manual (jazda na 2 kółkach, balans gałką góra/dół) | blisko poręczy/krawędzi = grind | zmiana rodzaju grinda |
 | LB / RB | — | szybki obrót w lewo / prawo | — |
-| RT | sprint (kosztuje pasek energii) | — | — |
+| RT | speed: szybsza jazda (do ~61 km/h), kosztuje pasek SPEED; udane combo go dopełnia | — | — |
 | Menu (lub LB+RB) | pauza | pauza | pauza |
 
 Na laptopie (do testów): gracz 1 to WASD + J/K/L/I, gracz 2 to strzałki + 1/2/3/4 na numpadzie.
@@ -156,7 +156,7 @@ Każdy etap kończy się czymś, co można uruchomić i sprawdzić z padem.
 | **1** ✅ | Szkielet strony, Three.js, **ekran testu padów** (pokazuje wciśnięte przyciski obu padów), podzielony ekran z dwoma kostkami jeżdżącymi po płaskim terenie, wrzucenie na GitHub Pages | **Od razu sprawdzić na Xboxie**, czy oba pady działają w Edge |
 | **2** ✅ | Fizyka jazdy: przyspieszanie, skręty, hamowanie, rampy (kickery, funbox, halfpipe, quarter pipe, bank), kamera za plecami. Liczby do strojenia: `JAZDA` w `src/player.js` | Czy jazda „czuje się” dobrze? |
 | **3** ✅ | Ollie, lot, lądowanie, wywrotki, prosty model skatera z animacjami (`src/skater.js`) | Skoki z ramp |
-| 4 | Flipy, graby, spiny, punkty, combo, HUD z nazwą triku | Czy łatwo robić triki? |
+| **4** ✅ | Flipy, graby, spiny, punkty, combo, HUD z nazwą triku (`src/triki.js`), do tego speed na RT z paskiem SPEED | Czy łatwo robić triki? |
 | 5 | Grindy, manuale, pasek równowagi, pasek mocy | Długie combo |
 | 6 | Plansza 1 (Skatepark) w pełnej wersji | Jazda po całym parku |
 | 7 | Tryby: Pojedynek trików + Jazda wolna, ekran wyników | Pierwsza prawdziwa rozgrywka z bratem |

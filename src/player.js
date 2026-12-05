@@ -1,5 +1,5 @@
 // ============================================================
-//  GRACZ: skater na desce (etap 3: ollie, lądowania, wywrotki)
+//  GRACZ: skater na desce (etap 4: triki, punkty i combo)
 // ============================================================
 //  Na ziemi deska jedzie wzdłuż powierzchni: pod górę zwalnia,
 //  w dół przyspiesza, a gdy teren ucieka spod kół (koniec kickera,
@@ -10,11 +10,19 @@
 //  W locie gałka obraca skatera. Przy lądowaniu liczy się kąt deski
 //  względem kierunku lotu: prosto = czysto, trochę krzywo = chwiejnie,
 //  za krzywo = wywrotka. Wywrotka także po uderzeniu w ścianę z pędem.
+//
+//  Triki w locie (lista i punkty w triki.js): X + kierunek = flip,
+//  B + kierunek = grab (trzymasz B), LB/RB = szybki obrót o 180°.
+//  Lądowanie w trakcie flipa albo z wciśniętym B = wywrotka.
+//
+//  Speed (RT): mocne odpychanie do większej prędkości. Zużywa pasek
+//  energii, który sam się odnawia, a udane combo go dopełnia.
 
 import * as THREE from 'three';
 import { P } from './input.js';
 import { pobierzTeksturaCienia } from './world.js';
 import { ModelSkatera } from './skater.js';
+import { FLIPY, GRABY, GRAB_NA_SEKUNDE, GRAB_MAKS_CZAS, Combo, kierunek, zaliczonyObrot } from './triki.js';
 
 // Wszystkie liczby jazdy w jednym miejscu: łatwo stroić po testach z padem
 export const JAZDA = {
@@ -37,6 +45,10 @@ export const JAZDA = {
   uderzenieWywrotka: 8,  // m/s: uderzenie w ścianę szybciej = wywrotka
   ladowanieWywrotka: 16, // m/s: uderzenie o ziemię szybciej (upadek z ~6 m) = wywrotka
   czasWywrotki: 1.5,     // s leżenia i wstawania
+  obrotSzybki: 9,        // rad/s: obrót o 180° po naciśnięciu LB/RB (~0,35 s)
+  flipGotowy: 0.85,      // flip skończony w tylu procentach przy lądowaniu = liczy się bez kary
+  flipChwiejny: 0.6,     // mniej = wywrotka, pomiędzy = chwiejnie
+  grabBezKary: 0.12,     // s: grab złapany tuż przed lądowaniem nie powoduje wywrotki
   grawitacja: 22,        // m/s² w locie (więcej niż na Ziemi: skoki są szybsze i bardziej "zręcznościowe")
   grawitacjaRampa: 15,   // m/s² na pochyłości (słabsza: rampy nie zjadają tyle prędkości)
   promien: 0.6,          // m, do rozpychania graczy
@@ -45,6 +57,12 @@ export const JAZDA = {
   katVert: 1.4,          // nachylenie (tangens ~55°), od którego wybicie z rampy leci pionowo
   cofniecieVert: 0.35,   // m/s: o tyle lot z quarter pipe'a jest cofany nad rampę
   zakretRampa: 1.5,      // jak mocno pochyłość w bok skręca deskę w dół
+  sprintPrzyspieszenie: 16, // m/s² ze speedem (RT)
+  maksSprint: 17,        // m/s (~61 km/h): do tej prędkości rozpędza speed
+  energiaZuzycie: 0.3,   // pasek SPEED na sekundę speedu (pełny wystarcza na ~3 s)
+  energiaOdnowa: 0.1,    // na sekundę bez speedu (od zera do pełna ~10 s)
+  energiaPoZmeczeniu: 0.3, // po opróżnieniu paska speed działa znowu od tylu
+  energiaZaCombo: 2000,  // combo za tyle punktów dopełnia cały pasek (najwyżej pół paska naraz)
 };
 
 const KROK = 1 / 120;     // fizyka liczona w stałych małych krokach (stabilnie przy każdym FPS)
@@ -94,7 +112,22 @@ export class Gracz {
     this.pcha = false;         // do animacji
     this.hamuje = false;
     this.skret = 0;
-    this.zdarzenia = [];       // { typ: 'uderzenie' | 'ladowanie' | 'chwiejnie' | 'wywrotka', sila }
+    this.galka = 0;            // wychylenie gałki (0..1)
+    // Triki
+    this.flip = null;          // { def, czas }
+    this.grab = null;          // { def, czas, wpis }
+    this.zatrzaskGalki = false; // gałka wychylona do wyboru triku: nie obraca, dopóki nie wróci na środek
+    this.obrotZadany = 0;      // pozostały obrót z LB/RB (rad)
+    this.obrotGracza = 0;      // obrót wykonany przez gracza w tym skoku (rad), do punktów
+    this.idLotu = 0;
+    this.combo = new Combo();
+    this.punkty = 0;
+    // Speed (RT)
+    this.energia = 1;          // pasek SPEED (0..1)
+    this.zmeczony = false;     // pasek opróżniony: speed nie działa, aż trochę się odnowi
+    this.chceSprint = false;
+    this.sprint = false;       // speed właśnie działa (do HUD i animacji)
+    this.zdarzenia = [];       // { typ: 'uderzenie' | 'ladowanie' | 'chwiejnie' | 'wywrotka' | 'combo', ... }
     this.model = this._zbudujModel();
     swiat.scena.add(this.model);
   }
@@ -122,6 +155,14 @@ export class Gracz {
     this.wywrotka = 0;
     this.ladujeSkok = false;
     this.tempoObrotu = 0;
+    this.flip = null;
+    this.grab = null;
+    this.obrotZadany = 0;
+    this.zatrzaskGalki = false;
+    this.combo.wyczysc();
+    this.energia = 1;
+    this.zmeczony = false;
+    this.sprint = false;
     this._odswiezModel(0, true);
   }
 
@@ -171,12 +212,38 @@ export class Gracz {
           }
         }
       }
+
+      // Triki w locie
+      if (!this.naZiemi) {
+        const wolne = !this.flip && !this.grab;
+        if (wolne && wejscie.wlasnieWcisniety(P.X)) this._zacznijFlip(kierunek(wejscie));
+        else if (wolne && wejscie.wlasnieWcisniety(P.B)) this._zacznijGrab(kierunek(wejscie));
+        if (wejscie.wlasnieWcisniety(P.LB)) this.obrotZadany += PI;
+        if (wejscie.wlasnieWcisniety(P.RB)) this.obrotZadany -= PI;
+      }
+      if (this.grab && !wejscie.wcisniety(P.B)) this._zakonczGrab();
     }
+
+    // Postęp trików
+    if (this.flip) {
+      this.flip.czas += dt;
+      if (this.flip.czas >= this.flip.def.czas) this.flip = null;
+    }
+    if (this.grab) {
+      this.grab.czas += dt;
+      this.grab.wpis.punkty = this._punktyGrabu(this.grab);
+    }
+    this.galka = Math.hypot(lx, ly);
     const gaz = Math.max(0, -ly);
     const hamulec = Math.max(0, ly);
     this.skret = lx;
     this.pcha = false;
     this.hamuje = this.naZiemi && hamulec > 0.2 && this.predkosc > 0.5;
+
+    // Speed (RT): działa w krokach jazdy po ziemi (tam zużywa energię)
+    const rt = wejscie && this.wywrotka <= 0 ? wejscie.wartosc(P.RT) : 0;
+    this.chceSprint = rt > 0.3 && !this.zmeczony && !this.ladujeSkok && hamulec < 0.2;
+    this.sprint = false;
 
     const kroki = Math.max(1, Math.ceil(dt / KROK - 1e-6));
     const h = dt / kroki;
@@ -184,6 +251,9 @@ export class Gracz {
       if (this.naZiemi) this._krokZiemia(h, lx, gaz, hamulec, swiat);
       else this._krokPowietrze(h, lx, swiat);
     }
+
+    if (!this.sprint) this.energia = Math.min(1, this.energia + J.energiaOdnowa * dt);
+    if (this.zmeczony && this.energia >= J.energiaPoZmeczeniu) this.zmeczony = false;
 
     this._odswiezModel(dt);
   }
@@ -194,13 +264,56 @@ export class Gracz {
     this.czasOdLadowania = 0;
   }
 
-  _wywroc() {
+  // powod: 'sciana' | 'krzywo' | 'twardo' | 'flip' | 'grab'
+  _wywroc(powod = '') {
     if (this.wywrotka > 0) return;
     this.wywrotka = JAZDA.czasWywrotki;
     this.ladujeSkok = false;
     this.tempoObrotu = 0;
     this.obrotPozostaly = 0;
-    this.zdarzenia.push({ typ: 'wywrotka', sila: 1 });
+    this.obrotZadany = 0;
+    this.flip = null;
+    this.grab = null;
+    // Combo przepada
+    const c = this.combo.aktywne ? this.combo.policz() : null;
+    this.combo.wyczysc();
+    this.zdarzenia.push({ typ: 'wywrotka', sila: 1, powod, stracone: c ? c.wynik : 0, tekst: c ? c.tekst : '' });
+  }
+
+  // ---------- Triki ----------
+  _zacznijFlip(k) {
+    const def = FLIPY[k];
+    this.flip = { def, czas: 0 };
+    this.combo.dodaj(def.nazwa, def.punkty, this.idLotu);
+    if (k !== 0) this.zatrzaskGalki = true;
+  }
+
+  _zacznijGrab(k) {
+    const def = GRABY[k];
+    this.grab = { def, czas: 0, wpis: this.combo.dodaj(def.nazwa, def.punkty, this.idLotu) };
+    if (k !== 0) this.zatrzaskGalki = true;
+  }
+
+  _punktyGrabu(g) {
+    return Math.round(g.def.punkty + GRAB_NA_SEKUNDE * Math.min(GRAB_MAKS_CZAS, g.czas));
+  }
+
+  _zakonczGrab() {
+    if (!this.grab) return;
+    this.grab.wpis.punkty = this._punktyGrabu(this.grab);
+    this.grab = null;
+  }
+
+  // Udane lądowanie: punkty z combo trafiają na konto (chwiejne = −20%)
+  _zakonczCombo(ocena) {
+    if (!this.combo.aktywne) return;
+    const { wynik, tekst } = this.combo.policz();
+    const zdobyte = ocena === 'chwiejnie' ? Math.round(wynik * 0.8) : wynik;
+    this.punkty += zdobyte;
+    // Udane triki dopełniają pasek SPEED
+    this.energia = Math.min(1, this.energia + Math.min(0.5, zdobyte / JAZDA.energiaZaCombo));
+    this.zdarzenia.push({ typ: 'combo', ocena, punkty: zdobyte, tekst });
+    this.combo.wyczysc();
   }
 
   // ---------- Jazda po powierzchni ----------
@@ -220,8 +333,21 @@ export class Gracz {
     // Grawitacja: pod górę zwalnia, w dół przyspiesza
     s -= J.grawitacjaRampa * sinT * h;
 
-    // Odpychanie nogą: tylko na płaskim albo łagodnej pochyłości
-    if (gaz > 0 && Math.abs(gh) < 0.3 && s < J.maksPchanie) {
+    if (this.chceSprint && Math.abs(gh) < 0.6) {
+      // Speed: szybkie odpychanie do większej prędkości, kosztem paska energii
+      this.sprint = true;
+      this.energia -= J.energiaZuzycie * h;
+      if (this.energia <= 0) {
+        this.energia = 0;
+        this.zmeczony = true;
+        this.chceSprint = false;
+      }
+      if (s < J.maksSprint) {
+        s = Math.min(J.maksSprint, s + J.sprintPrzyspieszenie * h);
+        if (s < J.maksSprint - 0.2) this.pcha = true;
+      }
+    } else if (gaz > 0 && Math.abs(gh) < 0.3 && s < J.maksPchanie) {
+      // Odpychanie nogą: tylko na płaskim albo łagodnej pochyłości
       s = Math.min(J.maksPchanie, s + J.przyspieszenie * gaz * h);
       if (gaz > 0.2 && s < J.maksPchanie - 0.2 && !this.ladujeSkok) this.pcha = true;
     }
@@ -308,7 +434,7 @@ export class Gracz {
       if (zablokowane > 0.8) {
         // Prosto w ścianę: mocne zatrzymanie i lekkie odbicie, a z dużym pędem wywrotka
         this._uderzenie(Math.abs(s));
-        if (Math.abs(s) > J.uderzenieWywrotka) this._wywroc();
+        if (Math.abs(s) > J.uderzenieWywrotka) this._wywroc('sciana');
         s *= -0.15;
       } else {
         // Po skosie: deska ustawia się wzdłuż ściany i traci część prędkości
@@ -371,6 +497,10 @@ export class Gracz {
     this.zOllie = false;
     this.czasWPowietrzu = 0;
     this.tempoObrotu = 0;
+    this.obrotGracza = 0;
+    this.obrotZadany = 0;
+    this.zatrzaskGalki = false;
+    this.idLotu++;
     const k = Math.hypot(g[0], g[1]);
     if (k > J.katVert) {
       const ux = g[0] / k;   // kierunek "pod górę" rampy
@@ -401,10 +531,21 @@ export class Gracz {
 
     this.czasWPowietrzu += h;
 
-    // Gałka obraca skatera w locie (kierunek lotu się nie zmienia)
-    const celObrotu = -lx * J.obrotWPowietrzu;
+    // Gałka obraca skatera w locie (kierunek lotu się nie zmienia).
+    // Po wybraniu triku gałką obrót czeka, aż gałka wróci na środek.
+    if (this.zatrzaskGalki && this.galka < 0.3) this.zatrzaskGalki = false;
+    const celObrotu = this.zatrzaskGalki ? 0 : -lx * J.obrotWPowietrzu;
     this.tempoObrotu += (celObrotu - this.tempoObrotu) * Math.min(1, h * 12);
-    this.kat += this.tempoObrotu * h;
+    let obrot = this.tempoObrotu * h;
+    // Szybki obrót z LB/RB
+    if (this.obrotZadany !== 0) {
+      const d = Math.sign(this.obrotZadany) * Math.min(Math.abs(this.obrotZadany), J.obrotSzybki * h);
+      this.obrotZadany -= d;
+      obrot += d;
+    }
+    this.kat += obrot;
+    this.obrotGracza += obrot;
+    if (this.wywrotka <= 0) this.combo.ustawObrot(this.idLotu, zaliczonyObrot(this.obrotGracza));
 
     // Automatyczny obrót nad quarter pipe'em
     if (this.obrotPozostaly !== 0) {
@@ -428,7 +569,7 @@ export class Gracz {
       if (okX && okZ) { nx = p.x; nz = p.z; v.x *= -0.2; v.z *= -0.2; }
       hn = swiat.wysokosc(nx, nz);
       this._uderzenie(predkoscPrzed);
-      if (predkoscPrzed > J.uderzenieWywrotka) this._wywroc();
+      if (predkoscPrzed > J.uderzenieWywrotka) this._wywroc('sciana');
     }
 
     p.set(nx, ny, nz);
@@ -450,6 +591,7 @@ export class Gracz {
     const wPowierzchnie = -(v.x * n.x + v.y * n.y + v.z * n.z);
 
     let ocena = 'czysto';
+    let powod = '';
     if (this.wywrotka <= 0) {
       // Kierunek odniesienia: kierunek lotu, a po locie pionowym z rampy: w dół rampy
       let katOdn = null;
@@ -468,13 +610,36 @@ export class Gracz {
         }
         if (odchylenie > J.katWywrotki) {
           ocena = 'wywrotka';
+          powod = 'krzywo';
         } else {
           if (odchylenie > J.katChwiejny) ocena = 'chwiejnie';
           this.kat = katOdn;   // deska prostuje się wzdłuż jazdy
         }
       }
-      if (wPowierzchnie > J.ladowanieWywrotka && !this.lotVert) ocena = 'wywrotka';
+      if (wPowierzchnie > J.ladowanieWywrotka && !this.lotVert) {
+        ocena = 'wywrotka';
+        powod = 'twardo';
+      }
+      // Flip musi się skończyć przed lądowaniem (prawie skończony = chwiejnie)
+      if (this.flip) {
+        const postep = this.flip.czas / this.flip.def.czas;
+        if (postep < J.flipChwiejny) {
+          ocena = 'wywrotka';
+          powod = 'flip';
+        } else if (postep < J.flipGotowy && ocena === 'czysto') {
+          ocena = 'chwiejnie';
+        }
+      }
+      // Z grabem (wciśnięte B) nie da się wylądować
+      if (this.grab && this.grab.czas >= J.grabBezKary) {
+        ocena = 'wywrotka';
+        powod = 'grab';
+      }
     }
+    this.flip = null;
+    this._zakonczGrab();
+    this.obrotZadany = 0;
+    this.zatrzaskGalki = false;
 
     const fx = Math.sin(this.kat);
     const fz = Math.cos(this.kat);
@@ -487,13 +652,16 @@ export class Gracz {
     s = Math.max(-J.maksPredkosc, Math.min(J.maksPredkosc, s));
 
     if (ocena === 'wywrotka') {
-      this._wywroc();
+      this._wywroc(powod);
       s *= 0.6;
-    } else if (ocena === 'chwiejnie') {
-      s *= 0.8;
-      this.zdarzenia.push({ typ: 'chwiejnie', sila: 0.5 });
-    } else if (wPowierzchnie > 6 && !this.lotVert) {
-      this.zdarzenia.push({ typ: 'ladowanie', sila: Math.min(1, wPowierzchnie / 14) });
+    } else {
+      if (ocena === 'chwiejnie') {
+        s *= 0.8;
+        this.zdarzenia.push({ typ: 'chwiejnie', sila: 0.5 });
+      } else if (wPowierzchnie > 6 && !this.lotVert) {
+        this.zdarzenia.push({ typ: 'ladowanie', sila: Math.min(1, wPowierzchnie / 14) });
+      }
+      if (this.wywrotka <= 0) this._zakonczCombo(ocena);
     }
 
     this.predkosc = s;
@@ -622,11 +790,15 @@ export class Gracz {
       predkosc: this.predkosc,
       ladowanie: this.ladujeSkok ? Math.min(1, this.trzymanieA / JAZDA.czasLadowaniaSkoku) : 0,
       pcha: this.pcha && this.naZiemi,
+      sprint: this.sprint,
       hamuje: this.hamuje,
       skret: this.naZiemi ? this.skret : 0,
       czasOdOllie: this.czasOdOllie,
       czasOdLadowania: this.czasOdLadowania,
       wywrotka: this.wywrotka > 0 ? JAZDA.czasWywrotki - this.wywrotka : -1,
+      flip: this.flip ? this.flip.def : null,
+      postepFlipa: this.flip ? Math.min(1, this.flip.czas / this.flip.def.czas) : 0,
+      grab: this.grab ? this.grab.def : null,
     });
 
     // Cień leży na powierzchni pod graczem i maleje z wysokością

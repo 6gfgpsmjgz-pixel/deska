@@ -136,9 +136,21 @@ export class Swiat {
     beton.rotation.x = -Math.PI / 2;
     this.scena.add(beton);
 
-    // Trawa dookoła placu
+    // Trawa dookoła placu, z dziurą na plac: nie leży pod betonem,
+    // więc w oddali nie migocze (beton i trawa "walczyłyby" o te same piksele).
+    // Krawędź dziury chowa się pod murkiem.
+    const zew = 450;
+    const wew = ROZMIAR_ARENY + 0.5;
+    const ksztalt = new THREE.Shape([
+      new THREE.Vector2(-zew, -zew), new THREE.Vector2(zew, -zew),
+      new THREE.Vector2(zew, zew), new THREE.Vector2(-zew, zew),
+    ]);
+    ksztalt.holes.push(new THREE.Path([
+      new THREE.Vector2(-wew, -wew), new THREE.Vector2(-wew, wew),
+      new THREE.Vector2(wew, wew), new THREE.Vector2(wew, -wew),
+    ]));
     const trawa = new THREE.Mesh(
-      new THREE.PlaneGeometry(900, 900),
+      new THREE.ShapeGeometry(ksztalt),
       new THREE.MeshLambertMaterial({ color: '#6fae4a' }),
     );
     trawa.rotation.x = -Math.PI / 2;

@@ -3,21 +3,29 @@
 Gra o deskorolce dla dwóch graczy na podzielonym ekranie. Działa w przeglądarce
 Microsoft Edge na Xbox One (dwa pady), a do testów także na laptopie.
 
-Obecny stan: **etap 3**: skaterzy jeżdżą po placu z rampami (kickery, funbox, halfpipe,
-duży quarter pipe, bank), skaczą, obracają się w locie i mogą się wywrócić.
-Plan całej gry jest w pliku [PROJEKT_GRY.md](PROJEKT_GRY.md).
+Obecny stan: **etap 4**: skaterzy jeżdżą po placu z rampami (kickery, funbox, halfpipe,
+duży quarter pipe, bank), skaczą, robią triki w locie (flipy, graby, obroty),
+zbierają punkty w combo i mają speed (RT). Plan całej gry jest w pliku [PROJEKT_GRY.md](PROJEKT_GRY.md).
 
-## Sterowanie (etap 3)
+## Sterowanie (etap 4)
 
 | Pad Xbox | Co robi |
 |---|---|
 | Lewa gałka | góra = jazda, dół = hamowanie (trzymanie na postoju = do tyłu), boki = skręt; w locie = obrót skatera |
 | A | przytrzymaj = kucnięcie, puść = skok (dłużej = wyżej; puść na krawędzi rampy = wyższy lot); w menu: dołącz / gotowy |
-| B | w menu: cofnij |
+| RT | speed: szybsza jazda, zużywa pasek SPEED (pasek sam się odnawia, udane triki go dopełniają) |
+| X + kierunek | w locie: flip (9 różnych: bez kierunku i 8 kierunków gałki albo krzyżaka) |
+| B + kierunek | w locie: grab, trzymaj B = więcej punktów, puść przed lądowaniem; w menu: cofnij |
+| LB / RB | w locie: szybki obrót o 180° w lewo / w prawo |
 | Y | w menu: test padów; w pauzie: wyjście do menu |
-| Menu albo przytrzymanie LB+RB | pauza |
+| Menu albo przytrzymanie LB+RB | pauza (z listą przycisków) |
 
-Na laptopie: gracz 1 to **WASD + J** (skok), gracz 2 to **strzałki + Enter** (skok).
+**Punkty:** combo = suma punktów trików z jednego skoku × liczba trików. Obrót mnoży punkty
+(180° = ×1,5, 360° = ×2), ten sam trik drugi raz daje mniej (75%, 50%, 25%).
+Krzywe lądowanie = −20%, wywrotka = combo przepada. Flip musi się skończyć przed lądowaniem.
+
+Na laptopie: gracz 1 to **WASD**, J = skok, L = flip, K = grab, Q / E = obrót, lewy Shift = speed.
+Gracz 2 to **strzałki**, Enter = skok, Num3 = flip, Num2 = grab, Num7 / Num9 = obrót, Num0 = speed.
 
 ## Uruchomienie na laptopie
 

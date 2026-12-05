@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Deska</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=6e5f2a2e">
+  <link rel="stylesheet" href="./style.css?v=c407309a">
 
   <!-- Ekran błędów. Na Xboxie nie ma konsoli przeglądarki, więc każdy błąd
        pokazujemy na czerwonym pasku na dole ekranu. Ten skrypt jest zwykły
@@ -60,18 +60,19 @@
         "./lib/three.core.js": "./lib/three.core.js?v=1e20be27",
         "./lib/three.module.js": "./lib/three.module.js?v=6396ccd6",
         "./src/input.js": "./src/input.js?v=929d613a",
-        "./src/main.js": "./src/main.js?v=3790f8be",
+        "./src/main.js": "./src/main.js?v=209e4cea",
         "./src/platform.js": "./src/platform.js?v=157aca52",
-        "./src/player.js": "./src/player.js?v=aea40499",
-        "./src/rozgrywka.js": "./src/rozgrywka.js?v=4186484b",
-        "./src/skater.js": "./src/skater.js?v=700e14af",
+        "./src/player.js": "./src/player.js?v=eb6f5984",
+        "./src/rozgrywka.js": "./src/rozgrywka.js?v=dd29a7be",
+        "./src/skater.js": "./src/skater.js?v=448f4747",
         "./src/splitscreen.js": "./src/splitscreen.js?v=28a95dec",
         "./src/teren.js": "./src/teren.js?v=586748f8",
+        "./src/triki.js": "./src/triki.js?v=121388a5",
         "./src/ui/ekranLobby.js": "./src/ui/ekranLobby.js?v=4999e8cb",
         "./src/ui/ekranStart.js": "./src/ui/ekranStart.js?v=dab30710",
         "./src/ui/ekranTestPadow.js": "./src/ui/ekranTestPadow.js?v=5b524053",
-        "./src/ui/hud.js": "./src/ui/hud.js?v=dbcfa491",
-        "./src/world.js": "./src/world.js?v=ee27a59c"
+        "./src/ui/hud.js": "./src/ui/hud.js?v=d9eca4a4",
+        "./src/world.js": "./src/world.js?v=3a92eb4e"
       }
     }
   </script>
@@ -90,7 +91,7 @@
     <div class="podpowiedz-xbox ukryty"></div>
     <p id="start-uwagi" class="uwagi"></p>
     <a class="link-diag" href="diag.html">Pady nie działają? Diagnostyka</a>
-    <p class="wersja">Etap 3 · ollie, lądowania i wywrotki</p>
+    <p class="wersja">Etap 4 · triki, combo i speed</p>
   </section>
 
   <!-- Dołączanie graczy -->
@@ -125,6 +126,15 @@
   <section id="ekran-pauza" class="ekran ukryty przezroczysty">
     <h1>Pauza</h1>
     <p id="pauza-info" class="uwagi"></p>
+    <div class="sciaga">
+      <div class="klawisz">Lewa gałka</div><div>jazda i skręt · w locie: obrót skatera</div>
+      <div class="klawisz"><span class="btn-a">A</span></div><div>przytrzymaj i puść = skok (dłużej = wyżej)</div>
+      <div class="klawisz">RT</div><div>speed: szybsza jazda, zużywa pasek SPEED (udane triki go dopełniają)</div>
+      <div class="klawisz"><span class="btn-x">X</span> + kierunek</div><div>w locie: flip (9 różnych)</div>
+      <div class="klawisz"><span class="btn-b">B</span> + kierunek</div><div>w locie: grab, trzymaj dla punktów, puść przed lądowaniem</div>
+      <div class="klawisz">LB / RB</div><div>w locie: obrót o 180° (punkty ×1,5, ×2…)</div>
+      <div class="klawisz">Combo</div><div>kilka trików w jednym skoku = suma punktów × liczba trików</div>
+    </div>
     <div class="podpowiedz-xbox ukryty"></div>
     <p class="podpowiedz duzy">
       <span class="btn-a">A</span> graj dalej &nbsp;·&nbsp;
@@ -139,6 +149,6 @@
     document.body.innerHTML = '<p style="color:#fff;font:24px sans-serif;padding:40px">' +
       'Ta przeglądarka jest za stara, żeby uruchomić grę.</p>';
   </script>
-  <script type="module" src="./src/main.js?v=3790f8be"></script>
+  <script type="module" src="./src/main.js?v=209e4cea"></script>
 </body>
 </html>

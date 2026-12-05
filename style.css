@@ -284,8 +284,29 @@ h1 {
 }
 .hud-gracz .nazwa { font-size: 3.4vh; font-style: italic; }
 .hud-gracz .urzadzenie { font-size: 1.8vh; opacity: 0.85; font-style: normal; }
-.hud-gracz .predkosc { font-size: 4.2vh; text-align: right; }
-.hud-gracz .predkosc small { font-size: 2vh; }
+.hud-gracz .prawa { text-align: right; }
+.hud-gracz .punkty { font-size: 4.6vh; }
+.hud-gracz .punkty small { font-size: 2vh; }
+.hud-gracz .predkosc { font-size: 2.6vh; opacity: 0.9; }
+.hud-gracz .predkosc small { font-size: 1.6vh; }
+/* Pasek SPEED (RT) w kolorze gracza */
+.hud-gracz .speed { display: flex; align-items: center; justify-content: flex-end; gap: 0.8vh; margin-top: 0.5vh; }
+.hud-gracz .speed small { font-size: 1.6vh; font-style: italic; letter-spacing: 0.15vh; }
+.hud-gracz .speed .pasek {
+  width: 15vh;
+  height: 1.5vh;
+  border: 0.25vh solid rgba(255, 255, 255, 0.85);
+  border-radius: 0.8vh;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  box-shadow: 0.25vh 0.25vh 0 rgba(0, 0, 0, 0.6);
+}
+.hud-gracz .speed .wypelnienie { width: 100%; height: 100%; background: currentColor; transform-origin: left center; }
+.hud-gracz .speed.aktywny small { color: #fff; }
+.hud-gracz .speed.aktywny .pasek { border-color: #fff; box-shadow: 0 0 1.4vh currentColor, 0.25vh 0.25vh 0 rgba(0, 0, 0, 0.6); }
+.hud-gracz .speed.aktywny .wypelnienie { background: linear-gradient(90deg, currentColor, #fff); }
+.hud-gracz .speed.zmeczony { color: #ff5a4f; animation: speed-zmeczony 0.5s infinite alternate; }
+@keyframes speed-zmeczony { to { opacity: 0.45; } }
 .hud-napis {
   position: absolute;
   left: 50%;
@@ -300,6 +321,29 @@ h1 {
   white-space: nowrap;
 }
 .hud-napis.widoczny { opacity: 1; transform: translate(-50%, -110%) scale(1); }
+.hud-napis .glowny { text-align: center; }
+.hud-napis .maly { text-align: center; font-size: 2.6vh; font-style: normal; color: #fff; }
+.hud-combo {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 88vw;
+  padding: 0.3vh 2vh 0.5vh;
+  border-radius: 1.4vh;
+  background: rgba(0, 0, 0, 0.35);   /* czytelne także na jasnych rampach i niebie */
+  text-align: center;
+  font-weight: 800;
+  text-shadow: 0.25vh 0.25vh 0 rgba(0, 0, 0, 0.75);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.hud-combo.widoczny { opacity: 1; }
+.hud-combo .triki { font-size: 3vh; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-combo .wartosc { font-size: 4.4vh; color: #ffd23f; font-style: italic; }
+.hud-combo.zaliczone .wartosc { color: #6dff6a; font-size: 5.6vh; }
+.hud-combo.chwiejnie .wartosc { color: #ffd23f; font-size: 4.8vh; }
+.hud-combo.stracone .triki { color: #ff8a80; text-decoration: line-through; }
+.hud-combo.stracone .wartosc { color: #ff5a4f; font-size: 3.4vh; }
 .hud-napis.zly { color: #ff5a4f; }
 .hud-napis.sredni { color: #ffd23f; font-size: 4.5vh; }
 .hud-linia { position: absolute; left: 0; width: 100%; height: 0.5vh; background: #000; top: calc(50% - 0.25vh); }
@@ -311,11 +355,28 @@ h1 {
   padding: 1vh 2.4vh;
   border-radius: 1.2vh;
   background: rgba(0, 0, 0, 0.6);
-  font-size: 2.3vh;
+  font-size: 2.2vh;
+  line-height: 1.5;
   font-weight: 700;
+  text-align: center;
   white-space: nowrap;
   transition: opacity 1s;
 }
+
+/* Ściągawka z przyciskami w pauzie */
+.sciaga {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.8vh 2.4vh;
+  align-items: center;
+  margin: 1vh 0 2vh;
+  padding: 1.6vh 2.6vh;
+  border-radius: 1.4vh;
+  background: rgba(0, 0, 0, 0.45);
+  font-size: 2.5vh;
+  text-align: left;
+}
+.sciaga .klawisz { text-align: right; font-weight: 800; white-space: nowrap; }
 
 /* ===== Drobiazgi ===== */
 .fps {
