@@ -1,44 +1,76 @@
 // ============================================================
-//  GRACZ: kostka na desce (etap 1)
+//  GRACZ: kostka na desce (etap 2: jazda po rampach)
 // ============================================================
-//  Prosta jazda: gaz, hamulec, skręt, mały skok na A, kolizje
-//  z blokami i murkiem. W etapie 2 dostanie prawdziwą fizykę deski
-//  (rampy, pędy), w etapie 3 model skatera.
+//  Na ziemi deska jedzie wzdłuż powierzchni: pod górę zwalnia,
+//  w dół przyspiesza, a gdy teren ucieka spod kół (koniec kickera,
+//  krawędź quarter pipe'a), wylatuje w powietrze. Na stromym quarter
+//  pipe'ie leci pionowo w górę i sama obraca się do zjazdu.
+//  W etapie 3 dostanie model skatera i upadki.
 
 import * as THREE from 'three';
 import { P } from './input.js';
-import { ROZMIAR_ARENY, pobierzTeksturaCienia } from './world.js';
+import { pobierzTeksturaCienia } from './world.js';
 
 // Wszystkie liczby jazdy w jednym miejscu: łatwo stroić po testach z padem
 export const JAZDA = {
-  maksPredkosc: 14,      // m/s (około 50 km/h)
+  maksPchanie: 13,       // m/s (~47 km/h): do tej prędkości można się odpychać nogą
+  maksPredkosc: 22,      // m/s: limit przy zjazdach z ramp
   maksWstecz: 3,         // m/s
   zwlokaWstecz: 0.5,     // s: tyle trzeba trzymać gałkę w dół na postoju, żeby jechać do tyłu
   przyspieszenie: 9,     // m/s² przy gałce do końca
-  hamowanie: 18,         // m/s²
-  tarcie: 1.2,           // m/s² zwalnianie bez gazu
+  hamowanie: 16,         // m/s²
+  tarcie: 0.5,           // m/s² zwalnianie bez gazu
+  opor: 0.003,           // opór powietrza (razy prędkość do kwadratu)
   skret: 2.6,            // rad/s
   skretWPowietrzu: 0.5,  // ułamek skrętu w powietrzu
-  skok: 7,               // m/s w górę
-  grawitacja: 22,        // m/s²
-  promien: 0.6,          // m, do kolizji
+  skok: 7,               // m/s w górę (ollie)
+  grawitacja: 22,        // m/s² w locie (więcej niż na Ziemi: skoki są szybsze i bardziej "zręcznościowe")
+  grawitacjaRampa: 15,   // m/s² na pochyłości (słabsza: rampy nie zjadają tyle prędkości)
+  promien: 0.6,          // m, do rozpychania graczy
+  stopien: 0.3,          // m: najwyższy uskok, na który deska wjedzie sama
+  stopienWPowietrzu: 0.5,
+  katVert: 1.4,          // nachylenie (tangens ~55°), od którego wybicie z rampy leci pionowo
+  cofniecieVert: 0.35,   // m/s: o tyle lot z quarter pipe'a jest cofany nad rampę
+  zakretRampa: 1.5,      // jak mocno pochyłość w bok skręca deskę w dół
 };
 
+const KROK = 1 / 120;     // fizyka liczona w stałych małych krokach (stabilnie przy każdym FPS)
+const PI = Math.PI;
+
 const _wektor = new THREE.Vector3();
+const _grad = [0, 0];
+const _gradTyl = [0, 0];
+const _n = new THREE.Vector3();
+const _f = new THREE.Vector3();
+const _x = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const _qCel = new THREE.Quaternion();
+const _qPow = new THREE.Quaternion();
+const GORA = new THREE.Vector3(0, 1, 0);
+
+function zawin(a) {
+  while (a > PI) a -= 2 * PI;
+  while (a < -PI) a += 2 * PI;
+  return a;
+}
 
 export class Gracz {
   constructor(nr, kolor, swiat) {
     this.nr = nr;
     this.kolor = kolor;
+    this.swiat = swiat;
     this.pozycja = new THREE.Vector3();
-    this.kat = 0;              // kierunek jazdy (0 = oś +Z)
-    this.predkosc = 0;         // m/s wzdłuż kierunku (ujemna = do tyłu)
-    this.vy = 0;               // prędkość pionowa
+    this.kat = 0;              // kierunek deski (0 = oś +Z)
+    this.predkosc = 0;         // na ziemi: m/s wzdłuż deski (ujemna = do tyłu); w powietrzu: prędkość pozioma
+    this.v = new THREE.Vector3(); // prędkość w powietrzu
     this.naZiemi = true;
     this.podloze = 0;          // wysokość powierzchni pod graczem
     this.przechyl = 0;         // tylko wygląd
     this.czasPostoju = 0;      // jak długo hamujemy na postoju
     this.chlodzenieUderzenia = 0;
+    this.obrotPozostaly = 0;   // automatyczny obrót w locie z quarter pipe'a (rad)
+    this.obrotTempo = 0;
+    this.lotVert = false;      // lot pionowy z quarter pipe'a (ląduje miękko)
     this.zdarzenia = [];       // { typ: 'uderzenie' | 'ladowanie', sila } → wibracje
     this.model = this._zbudujModel();
     swiat.scena.add(this.model);
@@ -48,14 +80,23 @@ export class Gracz {
     return _wektor.set(Math.sin(this.kat), 0, Math.cos(this.kat));
   }
 
+  // Prędkość do licznika km/h (w locie razem z pionową)
+  get predkoscCalkowita() {
+    return this.naZiemi ? Math.abs(this.predkosc) : this.v.length();
+  }
+
+  get vy() {
+    return this.naZiemi ? 0 : this.v.y;
+  }
+
   ustawStart(x, z, kat) {
-    this.pozycja.set(x, 0, z);
+    this.pozycja.set(x, this.swiat.wysokosc(x, z), z);
     this.kat = kat;
     this.predkosc = 0;
-    this.vy = 0;
+    this.v.set(0, 0, 0);
     this.naZiemi = true;
-    this.podloze = 0;
-    this._odswiezModel(0);
+    this.obrotPozostaly = 0;
+    this._odswiezModel(0, 0, true);
   }
 
   usun(swiat) {
@@ -63,128 +104,291 @@ export class Gracz {
   }
 
   // wejscie = Urzadzenie albo null (np. gdy pad odłączony)
-  aktualizuj(dt, wejscie, swiat) {
-    const J = JAZDA;
+  aktualizuj(dt, wejscie, swiat = this.swiat) {
     const lx = wejscie ? wejscie.lx : 0;
     const ly = wejscie ? wejscie.ly : 0;
     const gaz = Math.max(0, -ly);
     const hamulec = Math.max(0, ly);
     this.chlodzenieUderzenia = Math.max(0, this.chlodzenieUderzenia - dt);
 
-    // --- Prędkość ---
-    if (this.naZiemi) {
-      if (gaz > 0) this.predkosc += J.przyspieszenie * gaz * dt;
-      if (hamulec > 0) {
-        if (this.predkosc > 0.3) {
-          this.predkosc = Math.max(0, this.predkosc - J.hamowanie * hamulec * dt);
-          this.czasPostoju = 0;
-        } else {
-          // Deska najpierw staje. Do tyłu rusza dopiero, gdy gałka
-          // jest dalej trzymana w dół (przydaje się, żeby odjechać od ściany)
-          this.czasPostoju += dt;
-          if (this.czasPostoju > J.zwlokaWstecz) this.predkosc -= 4 * hamulec * dt;
-        }
-      } else {
-        this.czasPostoju = 0;
-      }
-      const tarcie = J.tarcie * dt;
-      if (Math.abs(this.predkosc) <= tarcie) {
-        if (gaz === 0 && hamulec === 0) this.predkosc = 0;
-      } else {
-        this.predkosc -= Math.sign(this.predkosc) * tarcie;
-      }
-      this.predkosc = Math.min(J.maksPredkosc, Math.max(-J.maksWstecz, this.predkosc));
-    }
+    if (this.naZiemi && wejscie && wejscie.wlasnieWcisniety(P.A)) this._ollie(swiat);
 
-    // --- Skręt ---
-    const silaSkretu = 0.35 + 0.65 * Math.min(1, Math.abs(this.predkosc) / 5);
-    this.kat -= lx * J.skret * silaSkretu * dt * (this.naZiemi ? 1 : J.skretWPowietrzu);
-
-    // --- Ruch poziomy ---
-    const kx = Math.sin(this.kat);
-    const kz = Math.cos(this.kat);
-    this.pozycja.x += kx * this.predkosc * dt;
-    this.pozycja.z += kz * this.predkosc * dt;
-
-    // --- Kolizje z blokami (albo stanie na nich) ---
-    const r = J.promien;
-    let podloze = 0;
-    for (const b of swiat.bloki) {
-      const dx = this.pozycja.x - b.x;
-      const dz = this.pozycja.z - b.z;
-      if (this.pozycja.y >= b.wys - 0.35) {
-        // Jesteśmy na wysokości dachu bloku: można na nim jechać
-        if (Math.abs(dx) < b.hx && Math.abs(dz) < b.hz) podloze = Math.max(podloze, b.wys);
-        continue;
-      }
-      const ox = b.hx + r - Math.abs(dx);
-      const oz = b.hz + r - Math.abs(dz);
-      if (ox > 0 && oz > 0) {
-        if (ox < oz) {
-          const s = Math.sign(dx) || 1;
-          this.pozycja.x += s * ox;
-          this._kontakt(s, 0);
-        } else {
-          const s = Math.sign(dz) || 1;
-          this.pozycja.z += s * oz;
-          this._kontakt(0, s);
-        }
-      }
+    const kroki = Math.max(1, Math.ceil(dt / KROK - 1e-6));
+    const h = dt / kroki;
+    for (let i = 0; i < kroki; i++) {
+      if (this.naZiemi) this._krokZiemia(h, lx, gaz, hamulec, swiat);
+      else this._krokPowietrze(h, lx, swiat);
     }
-
-    // --- Murek dookoła placu ---
-    const granica = ROZMIAR_ARENY - r;
-    if (Math.abs(this.pozycja.x) > granica) {
-      const s = Math.sign(this.pozycja.x);
-      this.pozycja.x = s * granica;
-      this._kontakt(-s, 0);
-    }
-    if (Math.abs(this.pozycja.z) > granica) {
-      const s = Math.sign(this.pozycja.z);
-      this.pozycja.z = s * granica;
-      this._kontakt(0, -s);
-    }
-
-    // --- Skok i grawitacja ---
-    if (this.naZiemi && wejscie && wejscie.wlasnieWcisniety(P.A)) {
-      this.vy = J.skok;
-      this.naZiemi = false;
-    }
-    if (!this.naZiemi || this.pozycja.y > podloze + 0.001) {
-      this.naZiemi = false;
-      this.vy -= J.grawitacja * dt;
-      this.pozycja.y += this.vy * dt;
-      if (this.pozycja.y <= podloze) {
-        const sila = -this.vy;
-        this.pozycja.y = podloze;
-        this.vy = 0;
-        this.naZiemi = true;
-        if (sila > 6) this.zdarzenia.push({ typ: 'ladowanie', sila: Math.min(1, sila / 14) });
-      }
-    }
-    this.podloze = podloze;
 
     this._odswiezModel(dt, lx);
   }
 
-  // Zderzenie ze ścianą o normalnej (nx, nz) skierowanej od ściany do gracza
-  _kontakt(nx, nz) {
-    const kierRuchu = Math.sign(this.predkosc);
-    const wSciane = (Math.sin(this.kat) * nx + Math.cos(this.kat) * nz) * kierRuchu;
-    if (wSciane < -0.3) {
-      // Jedziemy prosto w ścianę: mocno hamujemy
-      const bylaPredkosc = Math.abs(this.predkosc);
-      this.predkosc *= 0.3;
-      if (bylaPredkosc > 2 && this.chlodzenieUderzenia <= 0) {
-        this.chlodzenieUderzenia = 0.4;
-        this.zdarzenia.push({ typ: 'uderzenie', sila: Math.min(1, bylaPredkosc / JAZDA.maksPredkosc) });
+  // ---------- Jazda po powierzchni ----------
+  _krokZiemia(h, lx, gaz, hamulec, swiat) {
+    const J = JAZDA;
+    const p = this.pozycja;
+    const g = swiat.nachylenie(p.x, p.z, _grad);
+    let s = this.predkosc;
+
+    // Nachylenie wzdłuż deski (gh > 0 = pod górę)
+    let fx = Math.sin(this.kat);
+    let fz = Math.cos(this.kat);
+    let gh = g[0] * fx + g[1] * fz;
+    let cosT = 1 / Math.sqrt(1 + gh * gh);
+    let sinT = gh * cosT;
+
+    // Grawitacja: pod górę zwalnia, w dół przyspiesza
+    s -= J.grawitacjaRampa * sinT * h;
+
+    // Odpychanie nogą: tylko na płaskim albo łagodnej pochyłości
+    if (gaz > 0 && Math.abs(gh) < 0.3 && s < J.maksPchanie) {
+      s = Math.min(J.maksPchanie, s + J.przyspieszenie * gaz * h);
+    }
+
+    // Hamowanie i jazda do tyłu
+    if (hamulec > 0) {
+      if (s > 0.3) {
+        s = Math.max(0, s - J.hamowanie * hamulec * h);
+        this.czasPostoju = 0;
+      } else if (s < -J.maksWstecz - 0.3) {
+        s = Math.min(0, s + J.hamowanie * hamulec * h);
+      } else if (Math.abs(gh) < 0.1) {
+        // Deska najpierw staje. Do tyłu rusza dopiero, gdy gałka
+        // jest dalej trzymana w dół (przydaje się, żeby odjechać od ściany)
+        this.czasPostoju += h;
+        if (this.czasPostoju > J.zwlokaWstecz && s > -J.maksWstecz) {
+          s = Math.max(-J.maksWstecz, s - 4 * hamulec * h);
+        }
+      }
+    } else {
+      this.czasPostoju = 0;
+    }
+
+    // Tarcie kółek i opór powietrza
+    const tarcie = (J.tarcie + J.opor * s * s) * h;
+    if (Math.abs(s) <= tarcie) {
+      if (gaz === 0 && hamulec === 0) s = 0;
+    } else {
+      s -= Math.sign(s) * tarcie;
+    }
+    s = Math.max(-J.maksPredkosc, Math.min(J.maksPredkosc, s));
+
+    // Skręt gałką
+    const silaSkretu = 0.35 + 0.65 * Math.min(1, Math.abs(s) / 5);
+    this.kat -= lx * J.skret * silaSkretu * h;
+
+    // Jadąc w poprzek pochyłości, deska sama skręca w dół (tym słabiej, im szybciej)
+    const wBok = -(g[0] * Math.cos(this.kat) - g[1] * Math.sin(this.kat));
+    if (Math.abs(wBok) > 0.05) {
+      const tempo = (J.zakretRampa * Math.max(-3, Math.min(3, wBok))) / (1 + Math.abs(s) * 0.15);
+      this.kat += (s >= 0 ? tempo : -tempo) * h;
+    }
+
+    // Toczenie się tyłem z rampy: deska obraca się przodem do kierunku jazdy
+    fx = Math.sin(this.kat);
+    fz = Math.cos(this.kat);
+    gh = g[0] * fx + g[1] * fz;
+    if (s < -0.5 && (Math.abs(gh) > 0.15 || s < -J.maksWstecz - 0.5)) {
+      this.kat = zawin(this.kat + PI);
+      s = -s;
+      fx = -fx;
+      fz = -fz;
+      gh = -gh;
+    }
+    cosT = 1 / Math.sqrt(1 + gh * gh);
+    sinT = gh * cosT;
+
+    // Ruch poziomy
+    const krok = s * cosT * h;
+    let nx = p.x + fx * krok;
+    let nz = p.z + fz * krok;
+    let hn = swiat.wysokosc(nx, nz);
+
+    if (hn > p.y + J.stopien && Math.abs(krok) > 1e-6) {
+      // Ściana (skrzynia, tył kickera, murek): ślizgamy się wzdłuż niej albo odbijamy
+      const mx = fx * krok;
+      const mz = fz * krok;
+      const dl = Math.abs(krok);
+      const okX = swiat.wysokosc(nx, p.z) <= p.y + J.stopien;
+      const okZ = swiat.wysokosc(p.x, nz) <= p.y + J.stopien;
+      let zablokowane;
+      if (okX && (!okZ || Math.abs(mx) >= Math.abs(mz))) {
+        nz = p.z;
+        zablokowane = Math.abs(mz) / dl;
+      } else if (okZ) {
+        nx = p.x;
+        zablokowane = Math.abs(mx) / dl;
+      } else {
+        nx = p.x;
+        nz = p.z;
+        zablokowane = 1;
+      }
+      hn = swiat.wysokosc(nx, nz);
+      if (zablokowane > 0.8) {
+        // Prosto w ścianę: mocne zatrzymanie i lekkie odbicie
+        this._uderzenie(Math.abs(s));
+        s *= -0.15;
+      } else {
+        // Po skosie: deska ustawia się wzdłuż ściany i traci część prędkości
+        const rx = nx - p.x;
+        const rz = nz - p.z;
+        if (Math.abs(rx) + Math.abs(rz) > 1e-7) {
+          this.kat = s >= 0 ? Math.atan2(rx, rz) : Math.atan2(-rx, -rz);
+          fx = Math.sin(this.kat);
+          fz = Math.cos(this.kat);
+        }
+        s *= 1 - zablokowane * 0.6;
+        if (zablokowane > 0.45) this._uderzenie(Math.abs(s) * zablokowane);
       }
     }
-    // Przy uderzeniu "po skosie" gracz po prostu ślizga się wzdłuż ściany
+
+    // Czy teren nie ucieka spod kół szybciej, niż deska by spadała? Jeśli tak: lot.
+    const vy = s * sinT;
+    const balistycznie = p.y + vy * h - 0.5 * J.grawitacja * h * h;
+    p.x = nx;
+    p.z = nz;
+    this.predkosc = s;
+    if (hn < balistycznie - 0.012) {
+      // Kąt wybicia bierzemy z odcinka tuż przed krawędzią: na samej krawędzi
+      // (np. koniec łuku quarter pipe'a) średnie nachylenie jest zaniżone
+      const kier = s >= 0 ? 1 : -1;
+      const gt = swiat.nachylenie(p.x - fx * kier * 0.15, p.z - fz * kier * 0.15, _gradTyl);
+      const ght = gt[0] * fx + gt[1] * fz;
+      const ghL = Math.abs(ght) > Math.abs(gh) ? ght : gh;
+      const cosL = 1 / Math.sqrt(1 + ghL * ghL);
+      p.y = balistycznie;
+      this.v.set(fx * s * cosL, s * ghL * cosL, fz * s * cosL);
+      this._wybicie(Math.hypot(gt[0], gt[1]) > Math.hypot(g[0], g[1]) ? gt : g);
+    } else {
+      p.y = hn;
+    }
   }
 
-  // Rozpychanie dwóch graczy, gdy na siebie najadą
-  static rozepchnij(a, b) {
+  // Ollie (A): skok z powierzchni, z zachowaniem pędu
+  _ollie(swiat) {
+    const p = this.pozycja;
+    const g = swiat.nachylenie(p.x, p.z, _grad);
+    const fx = Math.sin(this.kat);
+    const fz = Math.cos(this.kat);
+    const gh = g[0] * fx + g[1] * fz;
+    const cosT = 1 / Math.sqrt(1 + gh * gh);
+    const s = this.predkosc;
+    this.v.set(fx * s * cosT, s * gh * cosT + JAZDA.skok, fz * s * cosT);
+    p.y += 0.01;
+    this._wybicie(g);
+  }
+
+  // Start lotu. Ze stromego quarter pipe'a lecimy pionowo w górę i wracamy na rampę.
+  _wybicie(g) {
+    const J = JAZDA;
+    this.naZiemi = false;
+    this.obrotPozostaly = 0;
+    this.lotVert = false;
+    const k = Math.hypot(g[0], g[1]);
+    if (k > J.katVert) {
+      const ux = g[0] / k;   // kierunek "pod górę" rampy
+      const uz = g[1] / k;
+      const wGore = this.v.x * ux + this.v.z * uz;
+      if (wGore > 0) {
+        this.v.x -= ux * (wGore + J.cofniecieVert);
+        this.v.z -= uz * (wGore + J.cofniecieVert);
+        this.lotVert = true;
+        // W locie deska obraca się o 180°, żeby wylądować przodem do zjazdu
+        const czasLotu = Math.max(0.3, (2 * Math.max(0, this.v.y)) / J.grawitacja);
+        const cel = Math.atan2(-ux, -uz);
+        let roznica = zawin(cel - this.kat);
+        if (Math.abs(Math.abs(roznica) - PI) < 0.05) roznica = PI; // dokładnie pod górę: obrót w jedną stronę
+        this.obrotPozostaly = roznica;
+        this.obrotTempo = Math.abs(roznica) / (czasLotu * 0.75);
+      }
+    }
+    this.predkosc = Math.hypot(this.v.x, this.v.z);
+  }
+
+  // ---------- Lot ----------
+  _krokPowietrze(h, lx, swiat) {
+    const J = JAZDA;
+    const p = this.pozycja;
+    const v = this.v;
+    v.y -= J.grawitacja * h;
+
+    // Gałką da się trochę skręcić w locie (obraca deskę i kierunek lotu)
+    const dk = -lx * J.skret * J.skretWPowietrzu * h;
+    if (dk !== 0) {
+      this.kat += dk;
+      const c = Math.cos(dk);
+      const sn = Math.sin(dk);
+      const vx = v.x;
+      v.x = vx * c + v.z * sn;
+      v.z = v.z * c - vx * sn;
+    }
+
+    // Automatyczny obrót nad quarter pipe'em
+    if (this.obrotPozostaly !== 0) {
+      const d = Math.sign(this.obrotPozostaly) * Math.min(Math.abs(this.obrotPozostaly), this.obrotTempo * h);
+      this.kat += d;
+      this.obrotPozostaly -= d;
+    }
+
+    let nx = p.x + v.x * h;
+    let nz = p.z + v.z * h;
+    const ny = p.y + v.y * h;
+    let hn = swiat.wysokosc(nx, nz);
+
+    if (hn > p.y + J.stopienWPowietrzu) {
+      // Ściana w locie: zatrzymujemy ruch w jej stronę
+      const predkoscPrzed = Math.hypot(v.x, v.z);
+      const okX = swiat.wysokosc(nx, p.z) <= p.y + J.stopienWPowietrzu;
+      const okZ = swiat.wysokosc(p.x, nz) <= p.y + J.stopienWPowietrzu;
+      if (!okX) { nx = p.x; v.x *= -0.2; }
+      if (!okZ) { nz = p.z; v.z *= -0.2; }
+      if (okX && okZ) { nx = p.x; nz = p.z; v.x *= -0.2; v.z *= -0.2; }
+      hn = swiat.wysokosc(nx, nz);
+      this._uderzenie(predkoscPrzed);
+    }
+
+    p.set(nx, ny, nz);
+    this.predkosc = Math.hypot(v.x, v.z);
+    if (ny <= hn) this._ladowanie(hn, swiat);
+  }
+
+  // Lądowanie: prędkość lotu "rzutowana" na powierzchnię (łagodne lądowanie na rampie nic nie traci)
+  _ladowanie(hn, swiat) {
+    const p = this.pozycja;
+    const v = this.v;
+    p.y = hn;
+    const g = swiat.nachylenie(p.x, p.z, _grad);
+    const fx = Math.sin(this.kat);
+    const fz = Math.cos(this.kat);
+    const gh = g[0] * fx + g[1] * fz;
+    const dl = Math.sqrt(1 + gh * gh);
+    let s = (v.x * fx + v.y * gh + v.z * fz) / dl;
+    // Powrót z lotu nad quarter pipe'em na stromą rampę: deska wchodzi w nią gładko,
+    // bez utraty prędkości (ściana ma tylko 72°, więc "fizycznie" traciłaby jej sporo)
+    if (this.lotVert && s > 0 && gh < -0.8) s = Math.max(s, v.length() * 0.97);
+    s = Math.max(-JAZDA.maksPredkosc, Math.min(JAZDA.maksPredkosc, s));
+
+    // Siła uderzenia = prędkość w stronę powierzchni (prostopadle do niej)
+    const n = _n.set(-g[0], 1, -g[1]).normalize();
+    const wPowierzchnie = -(v.x * n.x + v.y * n.y + v.z * n.z);
+    if (wPowierzchnie > 6 && !this.lotVert) this.zdarzenia.push({ typ: 'ladowanie', sila: Math.min(1, wPowierzchnie / 14) });
+
+    this.predkosc = s;
+    this.naZiemi = true;
+    this.obrotPozostaly = 0;
+    this.lotVert = false;
+    v.set(0, 0, 0);
+  }
+
+  _uderzenie(predkosc) {
+    if (predkosc > 2 && this.chlodzenieUderzenia <= 0) {
+      this.chlodzenieUderzenia = 0.4;
+      this.zdarzenia.push({ typ: 'uderzenie', sila: Math.min(1, predkosc / JAZDA.maksPchanie) });
+    }
+  }
+
+  // Rozpychanie dwóch graczy, gdy na siebie najadą (nie wpycha w ściany)
+  static rozepchnij(a, b, swiat) {
     if (Math.abs(a.pozycja.y - b.pozycja.y) > 1.2) return;
     const dx = b.pozycja.x - a.pozycja.x;
     const dz = b.pozycja.z - a.pozycja.z;
@@ -194,17 +398,24 @@ export class Gracz {
     const nx = odl > 0.0001 ? dx / odl : 1;
     const nz = odl > 0.0001 ? dz / odl : 0;
     const polowa = (min - odl) / 2;
-    a.pozycja.x -= nx * polowa;
-    a.pozycja.z -= nz * polowa;
-    b.pozycja.x += nx * polowa;
-    b.pozycja.z += nz * polowa;
+    const przesun = (g, kier) => {
+      const x = g.pozycja.x + kier * nx * polowa;
+      const z = g.pozycja.z + kier * nz * polowa;
+      if (swiat && swiat.wysokosc(x, z) > g.pozycja.y + JAZDA.stopien) return;
+      g.pozycja.x = x;
+      g.pozycja.z = z;
+    };
+    przesun(a, -1);
+    przesun(b, 1);
   }
 
   // ---------- Wygląd ----------
   _zbudujModel() {
-    const korzen = new THREE.Group();     // stoi na ziemi, obraca się z kierunkiem
-    const cialo = new THREE.Group();      // podskakuje i przechyla się
-    korzen.add(cialo);
+    const korzen = new THREE.Group();     // w scenie: zawiera deskę i cień
+    const obrot = new THREE.Group();      // pozycja i ustawienie wzdłuż powierzchni
+    const cialo = new THREE.Group();      // przechył w zakręcie
+    korzen.add(obrot);
+    obrot.add(cialo);
 
     const kolor = new THREE.Color(this.kolor);
     const matKolor = new THREE.MeshLambertMaterial({ color: kolor });
@@ -263,35 +474,70 @@ export class Gracz {
     numer.position.y = 1.75;
     cialo.add(numer);
 
-    // Cień-plama na ziemi
+    // Cień-plama na powierzchni pod graczem (leży też na rampach)
+    const geoCienia = new THREE.PlaneGeometry(1.3, 2.0);
+    geoCienia.rotateX(-Math.PI / 2);
     const cien = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.3, 2.0),
-      new THREE.MeshBasicMaterial({ map: pobierzTeksturaCienia(), transparent: true, depthWrite: false }),
+      geoCienia,
+      new THREE.MeshBasicMaterial({
+        map: pobierzTeksturaCienia(),
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
     );
-    cien.rotation.x = -Math.PI / 2;
     cien.renderOrder = 1;
     korzen.add(cien);
 
+    this.obrot = obrot;
     this.cialo = cialo;
     this.cien = cien;
     return korzen;
   }
 
-  _odswiezModel(dt, lx = 0) {
-    this.model.position.set(this.pozycja.x, 0, this.pozycja.z);
-    this.model.rotation.y = this.kat;
-    this.cialo.position.y = this.pozycja.y;
+  // Ustawienie (kwaternion) deski stojącej na powierzchni o nachyleniu g, przodem w stronę kat
+  _ustawienieNaPowierzchni(g, kat, wyn) {
+    const n = _n.set(-g[0], 1, -g[1]).normalize();
+    const f = _f.set(Math.sin(kat), 0, Math.cos(kat));
+    f.addScaledVector(n, -f.dot(n)).normalize();
+    const x = _x.crossVectors(n, f).normalize();
+    _m.makeBasis(x, n, f);
+    return wyn.setFromRotationMatrix(_m);
+  }
+
+  _odswiezModel(dt, lx = 0, natychmiast = false) {
+    const p = this.pozycja;
+    const swiat = this.swiat;
+    const g = swiat.nachylenie(p.x, p.z, _grad);
+    const podloze = Math.min(swiat.wysokosc(p.x, p.z), p.y);
+    this.podloze = podloze;
+
+    // Ustawienie powierzchni pod graczem (dla cienia i deski na ziemi)
+    this._ustawienieNaPowierzchni(g, this.kat, _qPow);
+    if (this.naZiemi) {
+      _qCel.copy(_qPow);
+    } else {
+      _qCel.setFromAxisAngle(GORA, this.kat);
+    }
+    this.obrot.position.copy(p);
+    if (natychmiast) {
+      this.obrot.quaternion.copy(_qCel);
+    } else {
+      this.obrot.quaternion.slerp(_qCel, Math.min(1, dt * (this.naZiemi ? 18 : 6)));
+    }
 
     // Przechył w zakręcie (proporcjonalny do prędkości)
     const cel = lx * Math.min(1, Math.abs(this.predkosc) / 8);
     this.przechyl += (cel - this.przechyl) * Math.min(1, dt * 8);
     this.cialo.rotation.z = this.przechyl * 0.3;
-    this.cialo.rotation.x = this.naZiemi ? 0 : Math.max(-0.3, Math.min(0.3, -this.vy * 0.03));
 
     // Cień leży na powierzchni pod graczem i maleje z wysokością
-    this.cien.position.y = this.podloze + 0.02;
-    const wysokosc = this.pozycja.y - this.podloze;
+    this.cien.position.set(p.x, podloze + 0.03, p.z);
+    this.cien.quaternion.copy(_qPow);
+    const wysokosc = p.y - podloze;
     const s = Math.max(0.4, 1 - wysokosc * 0.15);
-    this.cien.scale.set(s, s, 1);
+    this.cien.scale.set(s, 1, s);
   }
 }

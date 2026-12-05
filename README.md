@@ -3,15 +3,16 @@
 Gra o deskorolce dla dwóch graczy na podzielonym ekranie. Działa w przeglądarce
 Microsoft Edge na Xbox One (dwa pady), a do testów także na laptopie.
 
-Obecny stan: **etap 1**, czyli test padów i podzielonego ekranu (dwie kostki na deskach).
+Obecny stan: **etap 2**, czyli jazda po placu z rampami: kickery, funbox, halfpipe,
+duży quarter pipe i bank (zamiast skaterów nadal są kostki na deskach).
 Plan całej gry jest w pliku [PROJEKT_GRY.md](PROJEKT_GRY.md).
 
-## Sterowanie (etap 1)
+## Sterowanie (etap 2)
 
 | Pad Xbox | Co robi |
 |---|---|
 | Lewa gałka | góra = jazda, dół = hamowanie (trzymanie na postoju = do tyłu), boki = skręt |
-| A | skok; w menu: dołącz / gotowy |
+| A | skok (ollie); w menu: dołącz / gotowy |
 | B | w menu: cofnij |
 | Y | w menu: test padów; w pauzie: wyjście do menu |
 | Menu albo przytrzymanie LB+RB | pauza |

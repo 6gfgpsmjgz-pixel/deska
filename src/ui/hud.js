@@ -47,7 +47,7 @@ export class Hud {
   aktualizuj(dt, gracze) {
     gracze.forEach((g, i) => {
       const w = this.wiersze[i];
-      const kmh = Math.round(Math.abs(g.predkosc) * 3.6);
+      const kmh = Math.round(g.predkoscCalkowita * 3.6);
       if (w && kmh !== w.ostatnia) {
         w.ostatnia = kmh;
         w.predkosc.textContent = kmh;

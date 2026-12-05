@@ -1,27 +1,40 @@
 // ============================================================
-//  ŚWIAT: plac testowy na etap 1
+//  ŚWIAT: plac testowy (etap 2: rampy)
 // ============================================================
-//  Betonowy plac otoczony murkiem, kilka kontenerów i filarów
-//  (żeby było widać, że się jedzie), drzewa dookoła.
+//  Betonowy plac otoczony murkiem: funbox, halfpipe z dwóch
+//  quarter pipe'ów, duży quarter pipe, kickery, bank i kontenery.
 //  W etapie 6 zastąpi go prawdziwy skatepark.
 
 import * as THREE from 'three';
+import { kicker, quarterPipe, funbox, bank, skrzynia } from './teren.js';
 
 export const ROZMIAR_ARENY = 90; // odległość od środka do murku (metry)
 
-// Bloki, w które można uderzyć albo na nie wskoczyć:
-// [x, z, szerokość (oś X), długość (oś Z), wysokość, kolor]
-const BLOKI = [
-  [0, 30, 12, 6, 0.9, '#c9ccd3'],     // niski funbox, da się na niego wskoczyć
-  [-40, -35, 14, 5, 3, '#d9534f'],    // kontenery
-  [45, -20, 5, 14, 3, '#3a9d5d'],
-  [-50, 40, 5, 14, 3, '#2f6fd6'],
-  [35, 50, 14, 5, 3, '#f0ad4e'],
-  [-15, -55, 3, 3, 5, '#8e8e99'],     // filary
-  [20, -60, 3, 3, 5, '#8e8e99'],
-  [60, 15, 3, 3, 5, '#8e8e99'],
-  [-65, -5, 3, 3, 5, '#8e8e99'],
-];
+const PI = Math.PI;
+
+// Układ placu. Okolica startu (x od -30 do 30, z od -30 do 0) zostaje płaska.
+function zbudujElementy() {
+  return [
+    // Funbox na środku: najazd od strony startu, blat, zjazd
+    funbox({ x: 0, z: 22, szer: 8, najazd: 3, blat: 8, wysokosc: 1 }),
+    // Kickery po bokach
+    kicker({ x: -30, z: 10, szer: 3 }),
+    kicker({ x: 30, z: 10, szer: 3, dlugosc: 2.8, wysokosc: 1.4 }),
+    // Halfpipe po lewej: dwa quarter pipe'y naprzeciw siebie, 12 m płaskiego dna
+    quarterPipe({ x: -60, z: 40, kat: -PI / 2, szer: 16, promien: 3 }),
+    quarterPipe({ x: -48, z: 40, kat: PI / 2, szer: 16, promien: 3 }),
+    // Duży quarter pipe pod tylnym murkiem
+    quarterPipe({ x: 0, z: 70, kat: 0, szer: 40, promien: 4.2 }),
+    // Bank po prawej
+    bank({ x: 62, z: 30, kat: PI / 2, szer: 30 }),
+    // Kontenery i filary
+    skrzynia({ x: -45, z: -45, szer: 14, dlugosc: 5, wysokosc: 3, kat: PI / 2, kolor: '#d9534f' }),
+    skrzynia({ x: 50, z: -40, szer: 5, dlugosc: 14, wysokosc: 3, kolor: '#3a9d5d' }),
+    skrzynia({ x: 40, z: -12, szer: 10, dlugosc: 1.2, wysokosc: 0.45, kat: PI / 2, kolor: '#8f949c' }), // niski murek
+    skrzynia({ x: -15, z: -62, szer: 3, dlugosc: 3, wysokosc: 5, kolor: '#8e8e99' }),
+    skrzynia({ x: 20, z: -62, szer: 3, dlugosc: 3, wysokosc: 5, kolor: '#8e8e99' }),
+  ];
+}
 
 // Prosty generator liczb losowych z ziarnem: świat zawsze wygląda tak samo
 function losowe(ziarno) {
@@ -42,14 +55,47 @@ export class Swiat {
     this.scena.background = niebo;
     this.scena.fog = new THREE.Fog(niebo, 80, 260);
 
-    // Prostokąty kolizji: { x, z, hx, hz, wys }
-    this.bloki = [];
+    // Rampy i przeszkody (z nich liczona jest wysokość terenu)
+    this.elementy = zbudujElementy();
 
     this._swiatla();
     this._ziemia(anizotropia);
     this._murek();
-    this._bloki();
+    this._elementy();
     this._drzewa();
+  }
+
+  // ---------- Teren dla fizyki ----------
+
+  // Wysokość powierzchni w punkcie (x, z). Za murkiem: "ściana" bardzo wysoko.
+  wysokosc(x, z) {
+    const g = ROZMIAR_ARENY - 0.6;
+    if (x > g || x < -g || z > g || z < -g) return 100;
+    let h = 0;
+    for (const e of this.elementy) {
+      const v = e.wysokosc(x, z);
+      if (v > h) h = v;
+    }
+    return h;
+  }
+
+  // Nachylenie [dh/dx, dh/dz]. Pomija pionowe uskoki (ściany skrzyń, tył kickera),
+  // żeby jazda obok przeszkody nie dostała "nieskończonej" pochyłości.
+  nachylenie(x, z, wyn) {
+    const e = 0.06;
+    const prog = 0.3;
+    const h0 = this.wysokosc(x, z);
+    const jeden = (hp, hm) => {
+      const okP = Math.abs(hp - h0) < prog;
+      const okM = Math.abs(hm - h0) < prog;
+      if (okP && okM) return (hp - hm) / (2 * e);
+      if (okP) return (hp - h0) / e;
+      if (okM) return (h0 - hm) / e;
+      return 0;
+    };
+    wyn[0] = jeden(this.wysokosc(x + e, z), this.wysokosc(x - e, z));
+    wyn[1] = jeden(this.wysokosc(x, z + e), this.wysokosc(x, z - e));
+    return wyn;
   }
 
   _swiatla() {
@@ -134,17 +180,9 @@ export class Swiat {
     }
   }
 
-  _bloki() {
-    const szescian = new THREE.BoxGeometry(1, 1, 1);
+  _elementy() {
     const materialy = new Map();
-    for (const [x, z, sx, sz, wys, kolor] of BLOKI) {
-      if (!materialy.has(kolor)) materialy.set(kolor, new THREE.MeshLambertMaterial({ color: kolor }));
-      const m = new THREE.Mesh(szescian, materialy.get(kolor));
-      m.scale.set(sx, wys, sz);
-      m.position.set(x, wys / 2, z);
-      this.scena.add(m);
-      this.bloki.push({ x, z, hx: sx / 2, hz: sz / 2, wys });
-    }
+    for (const e of this.elementy) this.scena.add(e.zbudujSiatke(materialy));
   }
 
   _drzewa() {

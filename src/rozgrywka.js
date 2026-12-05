@@ -34,7 +34,7 @@ export class Rozgrywka {
 
     const ekran = this.app.ekran;
     ekran.ustawLiczbeGraczy(this.gracze.length);
-    this.gracze.forEach((g, i) => ekran.sledz(i, g, 0, true));
+    this.gracze.forEach((g, i) => ekran.sledz(i, g, 0, swiat, true));
 
     this.hud.zbuduj(uczestnicy);
     this._ustawPauze(false);
@@ -67,13 +67,13 @@ export class Rozgrywka {
 
     this.hud.aktualizuj(dt, this.gracze);
     // Kamery śledzą graczy także w pauzie (stoją w miejscu)
-    this.gracze.forEach((g, i) => this.app.ekran.sledz(i, g, this.pauza ? 0 : dt));
+    this.gracze.forEach((g, i) => this.app.ekran.sledz(i, g, this.pauza ? 0 : dt, this.app.swiat));
   }
 
   _jedz(dt) {
     const swiat = this.app.swiat;
     this.gracze.forEach((g, i) => g.aktualizuj(dt, this.uczestnicy[i].urzadzenie, swiat));
-    if (this.gracze.length === 2) Gracz.rozepchnij(this.gracze[0], this.gracze[1]);
+    if (this.gracze.length === 2) Gracz.rozepchnij(this.gracze[0], this.gracze[1], swiat);
 
     // Wibracje przy uderzeniach i twardych lądowaniach
     this.gracze.forEach((g, i) => {
