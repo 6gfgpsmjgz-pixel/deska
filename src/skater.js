@@ -64,11 +64,19 @@ function gladko(a, b, t) {
 
 const ogranicz = (x) => Math.max(-1, Math.min(1, x));
 
-// Klocek, który "wisi" od punktu zaczepienia w dół (kość: udo, łydka, ramię)
+// Zaokrąglona kość (kapsułka), która "wisi" od punktu zaczepienia w dół: udo, łydka, ramię
 function kosc(szer, dl, material) {
-  const geo = new THREE.BoxGeometry(szer, dl, szer);
+  const r = szer / 2;
+  const geo = new THREE.CapsuleGeometry(r, Math.max(0.01, dl - szer), 4, 8);
   geo.translate(0, -dl / 2, 0);
   return new THREE.Mesh(geo, material);
+}
+
+// Kula przeskalowana do owalu
+function owal(sx, sy, sz, material, segmenty = 12) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, segmenty, Math.round(segmenty * 0.7)), material);
+  m.scale.set(sx, sy, sz);
+  return m;
 }
 
 // Pozy wolnej ręki przy grabach: [obrót w przód/tył, odchylenie w bok, zgięcie łokcia]
@@ -95,14 +103,37 @@ export class ModelSkatera {
     // ---------- Deska (oś obrotu w środku deski) ----------
     this.deska = new THREE.Group();
     this.deska.position.y = SRODEK_DESKI;
-    const blat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.07, 1.7), matDeska);
-    const pasek = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 1.4), matKolor);
+    // Blat z zaokrąglonym nosem i ogonem
+    const ksztalt = new THREE.Shape();
+    const pw = 0.31;
+    const pd = 0.85 - pw;
+    ksztalt.moveTo(-pw, -pd);
+    ksztalt.lineTo(-pw, pd);
+    ksztalt.absarc(0, pd, pw, Math.PI, 0, true);
+    ksztalt.lineTo(pw, -pd);
+    ksztalt.absarc(0, -pd, pw, 0, Math.PI, true);
+    const geoBlat = new THREE.ExtrudeGeometry(ksztalt, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 10 });
+    geoBlat.rotateX(Math.PI / 2);
+    geoBlat.translate(0, 0.025, 0);
+    const blat = new THREE.Mesh(geoBlat, matDeska);
+    const pasek = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 1.3), matKolor);
     pasek.position.y = 0.04;
-    const kolka = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), mat('#f2f2f2'), 4);
+    // Osie (trucki) i okrągłe kółka
+    const matMetal = mat('#9aa3ad');
+    const geoOs = new THREE.CylinderGeometry(0.025, 0.025, 0.56, 6);
+    geoOs.rotateZ(Math.PI / 2);
+    const geoKolko = new THREE.CylinderGeometry(0.07, 0.07, 0.07, 12);
+    geoKolko.rotateZ(Math.PI / 2);
+    const kolka = new THREE.InstancedMesh(geoKolko, mat('#f2efe6'), 4);
     const m = new THREE.Matrix4();
     let i = 0;
-    for (const x of [-0.24, 0.24]) {
-      for (const z of [-0.55, 0.55]) kolka.setMatrixAt(i++, m.makeTranslation(x, -0.1, z));
+    for (const z of [-0.55, 0.55]) {
+      const os = new THREE.Mesh(geoOs, matMetal);
+      os.position.set(0, -0.1, z);
+      const wieszak = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.08), matMetal);
+      wieszak.position.set(0, -0.055, z);
+      this.deska.add(os, wieszak);
+      for (const x of [-0.24, 0.24]) kolka.setMatrixAt(i++, m.makeTranslation(x, -0.1, z));
     }
     this.deska.add(blat, pasek, kolka);
     this.przechyl.add(this.deska);
@@ -121,42 +152,61 @@ export class ModelSkatera {
 
     this.biodra = new THREE.Group();
     this.postac.add(this.biodra);
-    const miednica = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.2), matSpodnie);
+    const miednica = owal(0.36, 0.2, 0.24, matSpodnie);
     miednica.position.y = 0.02;
     this.biodra.add(miednica);
 
     this.tulow = new THREE.Group();
     this.tulow.position.y = 0.08;
     this.biodra.add(this.tulow);
-    const klatka = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.22), matKolor);
+    // Tułów: owalny, szerszy w ramionach; bluza z kapturem na plecach
+    const geoKlatka = new THREE.CylinderGeometry(0.2, 0.16, 0.48, 12, 1);
+    const klatka = new THREE.Mesh(geoKlatka, matKolor);
+    klatka.scale.z = 0.62;
     klatka.position.y = 0.25;
-    this.tulow.add(klatka);
+    const barki = owal(0.46, 0.16, 0.25, matKolor);
+    barki.position.y = 0.46;
+    const kaptur = owal(0.22, 0.1, 0.1, matCiemny, 8);
+    kaptur.position.set(0, 0.5, -0.11);
+    this.tulow.add(klatka, barki, kaptur);
 
     // Głowa z czapką z daszkiem
     this.glowa = new THREE.Group();
     this.glowa.position.y = 0.52;
     this.tulow.add(this.glowa);
-    const szyja = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), matSkora);
+    const szyja = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 8), matSkora);
     szyja.position.y = 0.03;
-    const glowa = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.22), matSkora);
+    const glowa = owal(0.22, 0.26, 0.23, matSkora, 14);
     glowa.position.y = 0.18;
-    const czapka = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.08, 0.25), matCiemny);
-    czapka.position.y = 0.31;
-    const daszek = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.13), matCiemny);
-    daszek.position.set(0, 0.285, 0.17);
-    const oczy = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.035, 0.02), mat('#1d2233'));
-    oczy.position.set(0, 0.2, 0.112);
-    this.glowa.add(szyja, glowa, czapka, daszek, oczy);
+    const nos = owal(0.04, 0.05, 0.05, matSkora, 6);
+    nos.position.set(0, 0.17, 0.115);
+    const ucho = owal(0.03, 0.06, 0.05, matSkora, 6);
+    ucho.position.set(0.11, 0.18, 0);
+    const ucho2 = ucho.clone();
+    ucho2.position.x = -0.11;
+    const matOko = mat('#1d2233');
+    const oko = owal(0.03, 0.035, 0.02, matOko, 6);
+    oko.position.set(0.045, 0.21, 0.106);
+    const oko2 = oko.clone();
+    oko2.position.x = -0.045;
+    // Czapka z daszkiem: półkula + płaski daszek
+    const czapka = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), matCiemny);
+    czapka.scale.set(1, 0.8, 1.02);
+    czapka.position.y = 0.235;
+    const daszek = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.018, 12, 1, false, -Math.PI / 2, Math.PI), matCiemny);
+    daszek.scale.set(1.05, 1, 1.1);
+    daszek.position.set(0, 0.245, 0.08);
+    this.glowa.add(szyja, glowa, nos, ucho, ucho2, oko, oko2, czapka, daszek);
 
     // Ręce: [przednia (strona nosa deski), tylna]
     this.rece = [1, -1].map((strona) => {
       const bark = new THREE.Group();
       bark.position.set(0.25 * strona, 0.46, 0);
-      const ramie = kosc(0.1, RAMIE, matKolor);
+      const ramie = kosc(0.115, RAMIE, matKolor);
       const lokiec = new THREE.Group();
       lokiec.position.y = -RAMIE;
       const przedramie = kosc(0.085, PRZEDRAMIE - 0.04, matSkora);
-      const dlon = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), matSkora);
+      const dlon = owal(0.085, 0.1, 0.07, matSkora, 8);
       dlon.position.y = -PRZEDRAMIE;
       lokiec.add(przedramie, dlon);
       bark.add(ramie, lokiec);
@@ -166,9 +216,12 @@ export class ModelSkatera {
 
     // Nogi: kości ustawiane co klatkę tak, żeby stopy stały na desce
     this.nogi = [1, -1].map((strona) => {
-      const udo = kosc(0.13, UDO, matSpodnie);
-      const lydka = kosc(0.12, LYDKA, matSpodnie);
-      const but = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.27), matButy);
+      const udo = kosc(0.165, UDO, matSpodnie);
+      const lydka = kosc(0.145, LYDKA, matSpodnie);
+      const geoBut = new THREE.CapsuleGeometry(0.06, 0.16, 3, 8);
+      geoBut.rotateX(Math.PI / 2);
+      geoBut.scale(1.05, 0.75, 1);
+      const but = new THREE.Mesh(geoBut, matButy);
       this.postac.add(udo, lydka, but);
       return { udo, lydka, but, strona, stopa: new THREE.Vector3(STOPA_X * strona, 0.04, 0) };
     });

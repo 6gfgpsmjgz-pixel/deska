@@ -169,3 +169,13 @@ export function schody({ x, z, kat = 0, szer = 6, najazd = 6, wysokosc = 1.5, po
   }
   return new Element({ x, z, kat, szer, kolor, typ: 'schody', profil });
 }
+
+// Fale (pump track): kilka łagodnych garbów; szybko po nich jadąc, deska wyskakuje z grzbietów
+export function fale({ x, z, kat = 0, szer = 8, dlugosc = 40, garby = 4, wysokosc = 1.2, kolor = '#b7a98e' }) {
+  const n = garby * 12;
+  const profil = [];
+  for (let i = 0; i <= n; i++) {
+    profil.push([(dlugosc * i) / n, wysokosc * 0.5 * (1 - Math.cos((2 * Math.PI * garby * i) / n))]);
+  }
+  return new Element({ x, z, kat, szer, kolor, typ: 'fale', profil });
+}

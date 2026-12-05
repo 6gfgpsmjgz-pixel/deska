@@ -238,7 +238,7 @@ class Aplikacja {
     r.setScissorTest(false);
     r.setViewport(0, 0, rozmiar.x, rozmiar.y);
     const kat = t * 0.06;
-    this.kameraMenu.position.set(Math.cos(kat) * 55, 20, Math.sin(kat) * 55);
+    this.kameraMenu.position.set(Math.cos(kat) * 80, 30, Math.sin(kat) * 80);
     this.kameraMenu.lookAt(0, 0, 0);
     r.render(this.swiat.scena, this.kameraMenu);
   }

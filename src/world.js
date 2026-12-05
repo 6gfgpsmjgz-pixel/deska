@@ -7,11 +7,15 @@
 //  najwyższa rampa w parku (ok. 4,5 m, pionowe loty).
 
 import * as THREE from 'three';
-import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody } from './teren.js';
+import { kicker, quarterPipe, funbox, bank, skrzynia, skocznia, ladowanie, schody, fale } from './teren.js';
 
-export const ROZMIAR_ARENY = 90; // odległość od środka do murku (metry)
+export const ROZMIAR_ARENY = 125; // odległość od środka do murku (metry)
 
 const PI = Math.PI;
+
+// Donice z drzewami: przeszkody, a przy okazji park wygląda bardziej naturalnie
+const DONICE = [[-20, 20], [25, 58], [-25, 62], [46, -4], [-55, -19], [-100, 0], [100, 40],
+  [60, 98], [-60, 100], [100, -100], [-100, -100], [0, -105], [-90, 75], [90, -45]];
 
 // Układ placu. Okolica startu (x od -30 do 30, z od -30 do 0) zostaje płaska.
 function zbudujElementy() {
@@ -37,8 +41,8 @@ function zbudujElementy() {
 
     // ----- Skocznia (lewa strona): najazd, wybicie, 4 m przerwy i długi zjazd -----
     // Ze zwykłym odpychaniem trzeba ollie na wybiciu, ze speedem (RT) przelatuje się z zapasem
-    skocznia({ x: -78, z: -20, szer: 8, najazd: 10, wysokosc: 1.8, podest: 3, wybicie: 1.5, wysWybicia: 0.6, kolor: '#e07a3f' }),
-    ladowanie({ x: -78, z: -1.5, szer: 8, wysokosc: 1.6, podest: 1.5, zjazd: 9, kolor: '#e07a3f' }),
+    skocznia({ x: -78, z: -20, szer: 8, najazd: 10, wysokosc: 1.8, podest: 3, wybicie: 1.5, wysWybicia: 0.6, kolor: '#b98a5a' }),
+    ladowanie({ x: -78, z: -1.5, szer: 8, wysokosc: 1.6, podest: 1.5, zjazd: 9, kolor: '#b98a5a' }),
 
     // ----- Basen (prawy tył): cztery quarter pipe'y dookoła płaskiego dna 14 × 14 m -----
     ...basen(62, 68, 14),
@@ -47,28 +51,55 @@ function zbudujElementy() {
     schody({ x: 56, z: -20, kat: PI / 2, szer: 6, stopnie: 4, glebokoscStopnia: 0.7 }),
 
     // ----- Piramida (tył): dwa funboxy na krzyż -----
-    funbox({ x: 0, z: -57, szer: 6, najazd: 3, blat: 8, wysokosc: 1.2, kolor: '#e8b838' }),
-    funbox({ x: -7, z: -50, kat: PI / 2, szer: 6, najazd: 3, blat: 8, wysokosc: 1.2, kolor: '#e8b838' }),
+    funbox({ x: 0, z: -57, szer: 6, najazd: 3, blat: 8, wysokosc: 1.2, kolor: '#c9b48a' }),
+    funbox({ x: -7, z: -50, kat: PI / 2, szer: 6, najazd: 3, blat: 8, wysokosc: 1.2, kolor: '#c9b48a' }),
 
     // ----- Ściana: najwyższa rampa w parku, pod tylnym murkiem -----
-    quarterPipe({ x: 0, z: -79, kat: PI, szer: 36, promien: 5.5, maksKat: 80, kolor: '#5f8fd6' }),
+    quarterPipe({ x: 0, z: -79, kat: PI, szer: 36, promien: 5.5, maksKat: 80, kolor: '#8fa0b3' }),
 
     // ----- Ławki do przeskakiwania (ollie) -----
     skrzynia({ x: -25, z: -40, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
     skrzynia({ x: 28, z: -55, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
 
     // ----- Mini-halfpipe (prawa strona środka) i dodatkowe kickery -----
-    quarterPipe({ x: 24, z: 38, kat: -PI / 2, szer: 10, promien: 2.2, kolor: '#c86fb0' }),
-    quarterPipe({ x: 40, z: 38, kat: PI / 2, szer: 10, promien: 2.2, kolor: '#c86fb0' }),
-    kicker({ x: -45, z: -15, szer: 3, dlugosc: 2.6, wysokosc: 1.3, kolor: '#e07a3f' }),
-    kicker({ x: -20, z: -45, kat: PI / 2, szer: 3, dlugosc: 2.6, wysokosc: 1.3, kolor: '#e07a3f' }),
+    quarterPipe({ x: 24, z: 38, kat: -PI / 2, szer: 10, promien: 2.2, kolor: '#a9a3b6' }),
+    quarterPipe({ x: 40, z: 38, kat: PI / 2, szer: 10, promien: 2.2, kolor: '#a9a3b6' }),
+    kicker({ x: -45, z: -15, szer: 3, dlugosc: 2.6, wysokosc: 1.3, kolor: '#b98a5a' }),
+    kicker({ x: -20, z: -45, kat: PI / 2, szer: 3, dlugosc: 2.6, wysokosc: 1.3, kolor: '#b98a5a' }),
+
+    // ===== Nowe strefy przy murku (plac powiększony do 250 × 250 m) =====
+    // Północ: Rura (duży halfpipe), duże schody, manual pad, quarter pipe pod murkiem
+    quarterPipe({ x: -30, z: 108, kat: -PI / 2, szer: 20, promien: 4, maksKat: 85, kolor: '#a9b4c0' }),
+    quarterPipe({ x: -14, z: 108, kat: PI / 2, szer: 20, promien: 4, maksKat: 85, kolor: '#a9b4c0' }),
+    schody({ x: 12, z: 104, kat: PI / 2, szer: 8, najazd: 8, wysokosc: 2.25, podest: 5, stopnie: 6, glebokoscStopnia: 0.8 }),
+    skrzynia({ x: 45, z: 100, kat: PI / 2, szer: 2.5, dlugosc: 10, wysokosc: 0.28, kolor: '#9c9a94' }),
+    quarterPipe({ x: 60, z: 112, kat: 0, szer: 30, promien: 3.5, maksKat: 75 }),
+    // Wschód: fale (pump track), wielka skocznia przez 7 m przerwy (tylko ze speedem), bank pod murkiem
+    fale({ x: 108, z: -70, szer: 8, dlugosc: 40, garby: 4, wysokosc: 1.2 }),
+    skocznia({ x: 110, z: -10, szer: 8, najazd: 14, wysokosc: 2.6, podest: 3, wybicie: 1.8, wysWybicia: 0.9, kolor: '#b98a5a' }),
+    ladowanie({ x: 110, z: 15.8, szer: 8, wysokosc: 2.4, podest: 2, zjazd: 12, kolor: '#b98a5a' }),
+    bank({ x: 112, z: 70, kat: PI / 2, szer: 40, dlugosc: 5, wysokosc: 2 }),
+    // Południe: Misa (głęboki basen), Grzbiet (dwa quarter pipe'y plecami), ławki
+    ...basen(-40, -108, 18, { promien: 3.5, maksKat: 80 }),
+    quarterPipe({ x: 30, z: -115, kat: 0, szer: 16, promien: 3, maksKat: 70, podest: 0.3 }),
+    quarterPipe({ x: 30, z: -108.76, kat: PI, szer: 16, promien: 3, maksKat: 70, podest: 0.3 }),
+    skrzynia({ x: 60, z: -100, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
+    skrzynia({ x: 70, z: -106, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
+    skrzynia({ x: 80, z: -100, szer: 4, dlugosc: 0.8, wysokosc: 0.5, kolor: '#8b6f4e' }),
+    // Zachód: Wulkan (duża piramida), długi quarter pipe z kickerem przed nim
+    funbox({ x: -108, z: 31, szer: 6, najazd: 6, blat: 6, wysokosc: 1.8, kolor: '#c9b48a' }),
+    funbox({ x: -117, z: 40, kat: PI / 2, szer: 6, najazd: 6, blat: 6, wysokosc: 1.8, kolor: '#c9b48a' }),
+    quarterPipe({ x: -112, z: -40, kat: -PI / 2, szer: 40, promien: 3.5, maksKat: 78 }),
+    kicker({ x: -100, z: -40, kat: -PI / 2, szer: 3, kolor: '#b98a5a' }),
+    // Donice z drzewami (drzewa dodaje _dekoracje)
+    ...DONICE.map(([x, z]) => skrzynia({ x, z, szer: 3, dlugosc: 3, wysokosc: 0.6, kolor: '#9a9a94' })),
   ];
 }
 
 // Basen (bowl): cztery quarter pipe'y skierowane do środka. W narożnikach zostaje wyjazd.
-function basen(cx, cz, bok) {
+function basen(cx, cz, bok, opcje = {}) {
   const p = bok / 2;
-  const qp = { szer: bok, promien: 2.6, maksKat: 75, podest: 2, kolor: '#4fb3c8' };
+  const qp = { szer: bok, promien: 2.6, maksKat: 75, podest: 2, kolor: '#9fb6c2', ...opcje };
   return [
     quarterPipe({ ...qp, x: cx, z: cz + p, kat: 0 }),
     quarterPipe({ ...qp, x: cx, z: cz - p, kat: PI }),
@@ -94,7 +125,7 @@ export class Swiat {
     this.scena = new THREE.Scene();
     const niebo = new THREE.Color('#8fd3ff');
     this.scena.background = niebo;
-    this.scena.fog = new THREE.Fog(niebo, 80, 260);
+    this.scena.fog = new THREE.Fog(niebo, 110, 340);
 
     // Rampy i przeszkody (z nich liczona jest wysokość terenu)
     this.elementy = zbudujElementy();
@@ -250,7 +281,7 @@ export class Swiat {
     ];
     for (const [x, z, w, d, kolor] of strefy) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({
-        color: kolor, transparent: true, opacity: 0.55, depthWrite: false,
+        color: kolor, transparent: true, opacity: 0.35, depthWrite: false,
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
       }));
       m.rotation.x = -Math.PI / 2;
@@ -261,7 +292,7 @@ export class Swiat {
     // Latarnie na murku co 30 m (dwa InstancedMesh = dwa polecenia rysowania)
     const miejsca = [];
     const g = ROZMIAR_ARENY + 0.5;
-    for (let t = -75; t <= 75; t += 30) miejsca.push([t, g], [t, -g], [g, t], [-g, t]);
+    for (let t = -ROZMIAR_ARENY + 20; t <= ROZMIAR_ARENY - 20; t += 30) miejsca.push([t, g], [t, -g], [g, t], [-g, t]);
     const slupy = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.22, 9, 6),
       new THREE.MeshLambertMaterial({ color: '#4a4f57' }), miejsca.length);
     const lampy = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.35, 0.7),
@@ -274,6 +305,19 @@ export class Swiat {
       lampy.setMatrixAt(i, m);
     });
     this.scena.add(slupy, lampy);
+
+    // Drzewa w donicach
+    const pien = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.22, 2.2, 6),
+      new THREE.MeshLambertMaterial({ color: '#7a5230' }), DONICE.length);
+    const korona = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.5, 1),
+      new THREE.MeshLambertMaterial({ color: '#4f8a3c', flatShading: true }), DONICE.length);
+    DONICE.forEach(([x, z], i) => {
+      m.makeTranslation(x, 1.7, z);
+      pien.setMatrixAt(i, m);
+      m.makeScale(1, 1.15, 1).setPosition(x, 3.6, z);
+      korona.setMatrixAt(i, m);
+    });
+    this.scena.add(pien, korona);
   }
 
   _drzewa() {
