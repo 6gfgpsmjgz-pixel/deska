@@ -117,6 +117,49 @@ h1 {
 .btn-x { background: var(--btn-x); }
 .btn-y { background: var(--btn-y); color: #222; }
 
+/* ===== Podpowiedź: Edge na Xboxie w trybie kursora ===== */
+.podpowiedz-xbox {
+  max-width: 78vw;
+  padding: 1.5vh 3vh;
+  border-radius: 1.6vh;
+  background: var(--btn-y);
+  color: #1b1b1b;
+  font-size: 2.5vh;
+  line-height: 1.35;
+  box-shadow: 0 0.6vh 0 rgba(0, 0, 0, 0.35);
+}
+.podpowiedz-xbox .tytul-podpowiedzi { font-size: 3.1vh; font-weight: 900; margin-bottom: 0.5vh; }
+.podpowiedz-xbox .maly { font-size: 2vh; opacity: 0.8; margin-top: 0.5vh; }
+
+/* Ikona przycisku Menu (trzy kreski w kółku) */
+.ikona-menu {
+  display: inline-block;
+  position: relative;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  background: #2a2a2a;
+  vertical-align: -0.35em;
+}
+.ikona-menu::before,
+.ikona-menu::after {
+  content: '';
+  position: absolute;
+  left: 30%;
+  right: 30%;
+}
+.ikona-menu::before {
+  top: 32%;
+  height: 36%;
+  border-top: 0.12em solid #fff;
+  border-bottom: 0.12em solid #fff;
+  box-sizing: border-box;
+}
+.ikona-menu::after {
+  top: calc(50% - 0.06em);
+  border-top: 0.12em solid #fff;
+}
+
 /* ===== Lobby ===== */
 .sloty { display: flex; gap: 4vw; }
 .slot {

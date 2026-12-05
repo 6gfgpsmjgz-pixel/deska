@@ -26,6 +26,12 @@ Wydajność na Xbox One (słaby sprzęt):
 - cel: stabilne 30+ FPS przy podzielonym ekranie, w menu ustawienie jakości „Niska/Wysoka”.
 
 Pułapki Edge na Xboxie, które gra musi obsłużyć:
+- **tryb przeglądania** (sprawdzone na konsoli): domyślnie pad steruje kursorem i strona
+  nie dostaje żadnych przycisków. Gracz musi przytrzymać **Menu** i wybrać
+  „Use game controls”. Gra wykrywa ruch kursora bez sygnału z pada, pokazuje
+  wtedy żółtą podpowiedź, a w trakcie meczu sama włącza pauzę,
+- GitHub Pages każe trzymać pliki w pamięci 10 minut, więc `wersja.py` dopisuje
+  do adresów plików skrót ich zawartości (mapa importów w `index.html`),
 - przycisk **B** może cofać stronę, więc po cichu blokujemy cofanie
   (`history.pushState` + obsługa `popstate`). Nie pokazujemy żadnego pytania,
   bo B jest zwykłym przyciskiem w grze (grab),

@@ -9,13 +9,21 @@
 
 import * as THREE from 'three';
 import { Sterowanie, P } from './input.js';
-import { przygotujPlatforme, uzbrojPulapkeCofania, pelnyEkran, nieUsypiajEkranu, komunikat } from './platform.js';
+import { przygotujPlatforme, uzbrojPulapkeCofania, pelnyEkran, nieUsypiajEkranu, komunikat, czyXbox } from './platform.js';
 import { Swiat } from './world.js';
 import { PodzielonyEkran } from './splitscreen.js';
 import { Rozgrywka } from './rozgrywka.js';
 import { EkranStart } from './ui/ekranStart.js';
 import { EkranLobby, KOLORY_GRACZY } from './ui/ekranLobby.js';
 import { EkranTestPadow } from './ui/ekranTestPadow.js';
+
+// Edge na Xboxie domyślnie zamienia pad w kursor myszki i wtedy gra nie dostaje
+// żadnych przycisków. Przełącza się to na padzie: przytrzymanie Menu → "Use game controls".
+const TRESC_PODPOWIEDZI_XBOX = `
+  <div class="tytul-podpowiedzi">Pad steruje kursorem zamiast grą?</div>
+  <div>Przytrzymaj na padzie przycisk <span class="ikona-menu"></span> <b>Menu</b>, aż pojawi się menu
+    przeglądarki, i wybierz sterowanie w grze (<b>„Use game controls”</b>).</div>
+  <div class="maly">Gdy się uda, kursor zniknie. Wtedy naciśnij A na padzie.</div>`;
 
 class Aplikacja {
   constructor() {
@@ -39,6 +47,11 @@ class Aplikacja {
     this.aktualny = null;
     this.aktualnaNazwa = '';
     this.oczekujace = null;
+
+    // Podpowiedź o trybie pada w Edge na Xboxie (jest na ekranie startowym, w lobby i w pauzie)
+    this.elPodpowiedzi = [...document.querySelectorAll('.podpowiedz-xbox')];
+    for (const el of this.elPodpowiedzi) el.innerHTML = TRESC_PODPOWIEDZI_XBOX;
+    this.podpowiedzWidoczna = false;
 
     // Licznik klatek
     this.elFps = document.getElementById('fps');
@@ -192,9 +205,24 @@ class Aplikacja {
     } else if (this.aktualny) {
       this.aktualny.aktualizuj(dt);
     }
+    this._podpowiedzXbox();
 
     this._renderuj(czas / 1000);
     this._policzFps(dt);
+  }
+
+  // Pokazuje podpowiedź, gdy pad działa jak kursor (Edge na Xboxie w trybie przeglądania)
+  _podpowiedzXbox() {
+    const st = this.sterowanie;
+    const xboxBezPada = czyXbox && st.ostatniPad === 0 && !st.uzytoKlawiatury;
+    const pokaz = xboxBezPada || st.kursorZamiastPada();
+    if (pokaz !== this.podpowiedzWidoczna) {
+      this.podpowiedzWidoczna = pokaz;
+      for (const el of this.elPodpowiedzi) el.classList.toggle('ukryty', !pokaz);
+    }
+    // W trakcie meczu na Xboxie pad przełączył się na kursor: zatrzymujemy grę,
+    // a w pauzie widać podpowiedź, jak to naprawić
+    if (pokaz && czyXbox && this.aktualnaNazwa === 'gra') this.ekrany.gra.wstrzymaj();
   }
 
   _renderuj(t) {

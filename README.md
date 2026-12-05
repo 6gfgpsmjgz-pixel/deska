@@ -25,8 +25,22 @@ Kliknij dwa razy `URUCHOM_GRE.bat`. Gra otworzy się pod adresem http://localhos
 ## Uruchomienie na Xboxie
 
 Gra musi być w internecie pod adresem `https://...`, bo przeglądarka daje dostęp
-do padów tylko na bezpiecznych stronach. Używamy darmowego GitHub Pages:
-otwórz adres gry w Microsoft Edge na Xboxie i dodaj go do ulubionych.
+do padów tylko na bezpiecznych stronach. Używamy darmowego GitHub Pages.
+
+1. Otwórz w Microsoft Edge na Xboxie adres **https://6gfgpsmjgz-pixel.github.io/deska/**
+   i dodaj go do ulubionych.
+2. Edge na Xboxie zaczyna w trybie **przeglądania**: pad steruje kursorem i gra nie dostaje przycisków.
+   **Przytrzymaj przycisk Menu (☰)** na padzie, aż pojawi się menu przeglądarki,
+   i wybierz **„Use game controls”** (sterowanie w grze). Kursor zniknie.
+   Ikona pada na pasku przeglądarki powinna zrobić się niebieska, bez czerwonego X.
+3. Żeby wrócić do kursora, znowu przytrzymaj Menu.
+
+Po aktualizacji gry odśwież stronę w Edge. Pliki mają w adresie wersję (skrypt `wersja.py`),
+więc przeglądarka pobierze nowy kod, a nie stary z pamięci.
+
+## Dla twórcy: przed wysłaniem zmian
+
+Uruchom `py wersja.py`. Skrypt wpisuje do `index.html` wersje zmienionych plików.
 
 ## Przydatne adresy do testów
 

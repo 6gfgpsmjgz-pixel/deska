@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Deska</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="./style.css?v=c92eec18">
 
   <!-- Ekran błędów. Na Xboxie nie ma konsoli przeglądarki, więc każdy błąd
        pokazujemy na czerwonym pasku na dole ekranu. Ten skrypt jest zwykły
@@ -54,7 +54,24 @@
   </script>
 
   <script type="importmap">
-    { "imports": { "three": "./lib/three.module.js" } }
+    {
+      "imports": {
+        "three": "./lib/three.module.js?v=6396ccd6",
+        "./lib/three.core.js": "./lib/three.core.js?v=1e20be27",
+        "./lib/three.module.js": "./lib/three.module.js?v=6396ccd6",
+        "./src/input.js": "./src/input.js?v=0bbe2389",
+        "./src/main.js": "./src/main.js?v=3790f8be",
+        "./src/platform.js": "./src/platform.js?v=157aca52",
+        "./src/player.js": "./src/player.js?v=d87eacbd",
+        "./src/rozgrywka.js": "./src/rozgrywka.js?v=f45ba904",
+        "./src/splitscreen.js": "./src/splitscreen.js?v=045d67d1",
+        "./src/ui/ekranLobby.js": "./src/ui/ekranLobby.js?v=4999e8cb",
+        "./src/ui/ekranStart.js": "./src/ui/ekranStart.js?v=dab30710",
+        "./src/ui/ekranTestPadow.js": "./src/ui/ekranTestPadow.js?v=237792ff",
+        "./src/ui/hud.js": "./src/ui/hud.js?v=1ebffb02",
+        "./src/world.js": "./src/world.js?v=ff01ca57"
+      }
+    }
   </script>
 </head>
 <body>
@@ -68,6 +85,7 @@
     <div class="tytul">DESKA</div>
     <button id="przycisk-start" class="wielki-przycisk">Naciśnij <span class="btn-a">A</span>, aby zacząć</button>
     <p class="podpowiedz">Na laptopie: kliknij albo naciśnij <b>J</b> / <b>Enter</b></p>
+    <div class="podpowiedz-xbox ukryty"></div>
     <p id="start-uwagi" class="uwagi"></p>
     <p class="wersja">Etap 1 · test padów i podzielonego ekranu</p>
   </section>
@@ -80,6 +98,7 @@
       <div class="slot" id="slot-2"></div>
     </div>
     <p id="lobby-odliczanie" class="odliczanie"></p>
+    <div class="podpowiedz-xbox ukryty"></div>
     <p class="podpowiedz">
       <span class="btn-a">A</span> dołącz / gotowy &nbsp;·&nbsp;
       <span class="btn-b">B</span> cofnij &nbsp;·&nbsp;
@@ -102,6 +121,7 @@
   <section id="ekran-pauza" class="ekran ukryty przezroczysty">
     <h1>Pauza</h1>
     <p id="pauza-info" class="uwagi"></p>
+    <div class="podpowiedz-xbox ukryty"></div>
     <p class="podpowiedz duzy">
       <span class="btn-a">A</span> graj dalej &nbsp;·&nbsp;
       <span class="btn-y">Y</span> wyjdź do menu
@@ -115,6 +135,6 @@
     document.body.innerHTML = '<p style="color:#fff;font:24px sans-serif;padding:40px">' +
       'Ta przeglądarka jest za stara, żeby uruchomić grę.</p>';
   </script>
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="./src/main.js?v=3790f8be"></script>
 </body>
 </html>

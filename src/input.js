@@ -121,14 +121,32 @@ export class Sterowanie {
     // naciśnięcie (krótsze niż jedna klatka) zostanie zauważone
     this.klawiszeOdOstatniejKlatki = new Set();
 
+    // Do wykrywania trybu "przeglądania" w Edge na Xboxie: pad steruje wtedy
+    // kursorem (zdarzenia myszy), a gra nie dostaje z niego żadnych przycisków
+    this.ostatniKursor = 0;        // kiedy ruszył się kursor / było kliknięcie (ms)
+    this.ostatniPad = 0;           // kiedy gra dostała przycisk albo ruch gałki z pada (ms)
+    this.uzytoKlawiatury = false;  // ktoś gra na klawiaturze (czyli to komputer)
+    const kursor = () => { this.ostatniKursor = performance.now(); };
+    window.addEventListener('pointermove', kursor);
+    window.addEventListener('pointerdown', kursor);
+
     window.addEventListener('keydown', (e) => {
       this.wcisnieteKlawisze.add(e.code);
       this.klawiszeOdOstatniejKlatki.add(e.code);
-      if (KLAWISZE_GRY.has(e.code)) e.preventDefault();
+      if (KLAWISZE_GRY.has(e.code)) {
+        e.preventDefault();
+        this.uzytoKlawiatury = true;
+      }
     });
     window.addEventListener('keyup', (e) => this.wcisnieteKlawisze.delete(e.code));
     // Gdy okno straci fokus, puszczamy wszystkie klawisze (żeby nic się nie "zacięło")
     window.addEventListener('blur', () => this.wcisnieteKlawisze.clear());
+  }
+
+  // Ostatnio używano kursora, a nie pada: na Xboxie znaczy to, że Edge
+  // jest w trybie przeglądania i pad nie trafia do gry
+  kursorZamiastPada() {
+    return !this.uzytoKlawiatury && this.ostatniKursor > this.ostatniPad;
   }
 
   on(zdarzenie, fn) { this.sluchacze[zdarzenie].push(fn); }
@@ -195,6 +213,9 @@ export class Sterowanie {
       [u.lx, u.ly] = martwaStrefa(osie[0] || 0, osie[1] || 0);
       [u.rx, u.ry] = martwaStrefa(osie[2] || 0, osie[3] || 0);
       u._policzTrzymanie(dt);
+      if (u.przyciski.some((v) => v > 0.5) || Math.max(Math.abs(u.lx), Math.abs(u.ly), Math.abs(u.rx), Math.abs(u.ry)) > 0.5) {
+        this.ostatniPad = performance.now();
+      }
     }
 
     // Pady, które zniknęły

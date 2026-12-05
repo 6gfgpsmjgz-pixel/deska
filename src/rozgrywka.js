@@ -137,6 +137,11 @@ export class Rozgrywka {
     if (wroc && !nadalOdlaczeni) this._ustawPauze(false);
   }
 
+  // Pauza wymuszona z zewnątrz (np. gdy Edge na Xboxie przejął pad jako kursor)
+  wstrzymaj() {
+    if (!this.pauza) this._ustawPauze(true);
+  }
+
   _ustawPauze(wlacz) {
     this.pauza = wlacz;
     this.elPauza.classList.toggle('ukryty', !wlacz);
