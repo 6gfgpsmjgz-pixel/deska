@@ -1,5 +1,5 @@
 // ============================================================
-//  BRACIA NA DESCE: start gry i główna pętla
+//  DESKA: start gry i główna pętla
 // ============================================================
 //  Parametry w adresie (do testów):
 //    ?jakosc=wysoka  → pełna rozdzielczość + wygładzanie krawędzi

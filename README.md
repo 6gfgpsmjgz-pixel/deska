@@ -1,4 +1,4 @@
-# Bracia na Desce
+# Deska
 
 Gra o deskorolce dla dwóch graczy na podzielonym ekranie. Działa w przeglądarce
 Microsoft Edge na Xbox One (dwa pady), a do testów także na laptopie.

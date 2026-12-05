@@ -1,4 +1,4 @@
-# BRACIA NA DESCE — projekt gry (nazwa robocza)
+# DESKA — projekt gry
 
 Własna, oryginalna gra o deskorolce dla 2 graczy na jednym ekranie (podzielony ekran),
 inspirowana gatunkiem arcade-skate (triki, combo, grindy), ale z własnymi planszami,

@@ -63,9 +63,17 @@ h1 {
   text-transform: uppercase;
 }
 
-.tytul { line-height: 0.9; font-weight: 900; font-style: italic; text-transform: uppercase; }
-.tytul-gora { font-size: 13vh; color: var(--kolor-g1); text-shadow: 0.6vh 0.6vh 0 #000; }
-.tytul-dol { font-size: 10vh; color: var(--kolor-g2); text-shadow: 0.6vh 0.6vh 0 #000; }
+/* Tytuł w kolorze gracza 1 z "cieniem" w kolorze gracza 2 */
+.tytul {
+  line-height: 0.9;
+  font-size: 20vh;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--kolor-g1);
+  text-shadow: 1.1vh 1.1vh 0 var(--kolor-g2), 1.8vh 1.8vh 0 #000;
+}
 
 .wielki-przycisk {
   font: inherit;
